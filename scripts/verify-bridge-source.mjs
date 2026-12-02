@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,11 @@ for (const entry of manifest.files) {
       || !(prefixes.some(p=>path.startsWith(p)) || singles.has(path))
       || expected.has(path) || !/^[a-f0-9]{40}$/.test(entry.sha1)) throw new Error('Bad source entry');
   expected.add(path);
-  const bytes = readFileSync(join(bundle,path));
+  // Git's committed blob is canonical across Windows autocrlf and Linux.
+  // Read it from HEAD; working trees may translate LF to CRLF at checkout.
+  const bytes = execFileSync('git', ['show', 'HEAD:bridge/' + path], {
+    cwd: root, maxBuffer: 1024 * 1024
+  });
   const hash = createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
   if (hash !== entry.sha1) throw new Error('Source snapshot mismatch: '+path);
 }
