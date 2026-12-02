@@ -1,0 +1,55 @@
+import { isSiteDenied } from './active-tab-policy.mjs';
+import { sanitizeUiLabel } from './ui-snapshot.mjs';
+
+const ERROR_CODES = new Set([
+  'TARGET_TAB_NOT_FOUND','NO_WORK_TAB','BROWSER_TAB_UNAVAILABLE','TAB_NOT_HTTP',
+  'SITE_BLOCKED','BROWSER_EXTENSION_PERMISSION_REQUIRED','ACTIVE_TAB_CHANGED',
+  'CONTROL_NOT_FOUND','PAGE_CHANGED','CONTROL_NOT_ACTIONABLE','SENSITIVE_FIELD',
+  'ACTION_BLOCKED','VALUE_REJECTED','BROWSER_CONTROL_UNSUPPORTED'
+]);
+const CONTROL_KINDS = new Set(['link','button','module','field','gridinfo','gridrow','gridcheck']);
+const PAGE_TOKEN = /^[a-f0-9]{24}$/;
+const CONTROL_ID = /^c(?:[0-9]|[1-4][0-9])$/;
+const MAX_CONTROLS = 50;
+
+export function sanitizeBrowserControlResult(raw, config, command) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
+      raw.browser !== 'chrome' && raw.browser !== 'msedge')
+    return {status:'error',result:{code:'BAD_BROWSER_CONTROL_RESPONSE'}};
+  if(config.desktop.deniedProcesses.includes(raw.browser))
+    return {status:'denied',result:{code:'BROWSER_BLOCKED'}};
+  if(raw.status !== 'ok')
+    return {status:'unavailable',result:{
+      code:ERROR_CODES.has(raw.code)?raw.code:'BROWSER_CONTROL_UNAVAILABLE'
+    }};
+  let url,site;
+  try {
+    url=new URL(raw.url);
+    site=new URL(command.site);
+    if(url.origin!==site.origin || !url.pathname.startsWith(site.pathname) ||
+       isSiteDenied(url.href,config.browserBridge.deniedSites)) throw Error('OUT_OF_SCOPE');
+  } catch { return {status:'denied',result:{code:'CONTROL_SITE_MISMATCH'}}; }
+  const path=url.pathname.slice(0,180).replace(/\b[0-9a-f]{24,}\b/gi,'[id]');
+  if(command.action==='browser.controls'){
+    if(!PAGE_TOKEN.test(raw.pageToken??'') || !Array.isArray(raw.controls))
+      return {status:'error',result:{code:'BAD_CONTROL_LIST'}};
+    const controls=raw.controls.slice(0,MAX_CONTROLS).filter(item=>
+      item && typeof item==='object' && CONTROL_ID.test(item.id??'') &&
+      CONTROL_KINDS.has(item.kind) &&
+      typeof item.label==='string'
+    ).map(item=>({id:item.id,kind:item.kind,label:sanitizeUiLabel(item.label)}));
+    return {status:'ok',result:{
+      browser:raw.browser,origin:url.origin,path,pageToken:raw.pageToken,controls,
+      note:'Control labels only, no input values or passwords; IDs are valid for this exact page snapshot'
+    }};
+  }
+  const expected = command.action==='browser.click'?'CONTROL_CLICKED':'FIELD_FILLED';
+  if(raw.code!==expected || raw.controlId!==command.controlId)
+    return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};
+  return {status:'ok',result:{
+    code:expected,browser:raw.browser,origin:url.origin,path,controlId:command.controlId,
+    note:command.action==='browser.click'
+      ?'Click invoked in the browser; any business-side effect must be separately verified'
+      :'Input event dispatched; no form submitted and field contents were not exported'
+  }};
+}

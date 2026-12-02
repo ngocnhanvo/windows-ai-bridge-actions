@@ -1,0 +1,247 @@
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { sanitizeActiveTabResult } from './active-tab-policy.mjs';
+import { sanitizeBrowserControlResult } from './browser-control-policy.mjs';
+
+export const EXTENSION_ID = 'namkommocdlkehnjnmfdncklmnojeokd';
+export const EXTENSION_ORIGIN = 'chrome-extension://' + EXTENSION_ID;
+const MAX_BODY = 16384;
+const EXPIRY_MS = 70000;
+const LEASE_MS = 18000;
+
+function equalSecret(value, expected) {
+  if (typeof value !== 'string' || value.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(value), Buffer.from(expected));
+}
+
+export class ActiveTabRelay {
+  constructor(config, {port = config.browserBridge.port, host = '127.0.0.1', now = () => Date.now()} = {}) {
+    this.config = config;
+    this.expectedExtensionVersion=JSON.parse(readFileSync(new URL('../extension/manifest.json',import.meta.url),'utf8')).version;
+    this.port = port;
+    this.host = host;
+    this.now = now;
+    this.token = randomBytes(32).toString('hex');
+    this.server = null;
+    this.lastPoll = 0;
+    this.lastTargetPoll = 0;
+    this.lastControlPoll = 0;
+    this.connectAttempts = 0;
+    this.rejectedRequests = 0;
+    this.lastRejection = null;
+    this.lastConnect = 0;
+    this.pending = new Map();
+  }
+
+  async start() {
+    if (this.server) throw new Error('RELAY_ALREADY_STARTED');
+    this.server = createServer((req, res) => {
+      this.handle(req,res).catch(() => { if (!res.headersSent) this.reply(res,500,{code:'RELAY_ERROR'}); else res.end(); });
+    });
+    try {
+      await new Promise((resolve,reject) => {
+        this.server.once('error',reject);
+        this.server.listen(this.port,this.host,() => {
+          this.server.off('error',reject);
+          resolve();
+        });
+      });
+    } catch (error) {
+      this.server = null;
+      throw error;
+    }
+    this.port = this.server.address().port;
+    return this;
+  }
+
+  headers(res) {
+    res.setHeader('Access-Control-Allow-Origin',EXTENSION_ORIGIN);
+    res.setHeader('Vary','Origin');
+    res.setHeader('Access-Control-Allow-Headers','Content-Type, X-WAB-Client, X-WAB-Token, X-WAB-Browser, X-WAB-Session, X-WAB-Features');
+    res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Private-Network','true');
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('X-Content-Type-Options','nosniff');
+  }
+
+  reply(res,code,payload) {
+    if (res.headersSent) return;
+    res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});
+    res.end(JSON.stringify(payload));
+  }
+
+  async readBody(req) {
+    let size=0;
+    const chunks=[];
+    for await (const chunk of req) {
+      size+=chunk.length;
+      if(size>MAX_BODY) throw new Error('BODY_TOO_LARGE');
+      chunks.push(chunk);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  }
+
+  async handle(req,res) {
+    // Bind to loopback; reject DNS-rebinding and cross-origin web pages.
+    // MV3 extension service workers may omit Origin on privileged host-permission
+    // fetches. Ordinary web pages cannot set X-WAB-Client without a CORS preflight,
+    // which is rejected for every non-extension Origin. Never accept "null" Origin.
+    const origin=req.headers.origin;
+    const originAllowed = origin === undefined || origin === EXTENSION_ORIGIN;
+    const originBlocked = !originAllowed;
+    const badHost = req.headers.host !== '127.0.0.1:' + this.port;
+    const badClient = req.headers['x-wab-client'] !== 'v1';
+    if (badHost || originBlocked || badClient) {
+      this.rejectedRequests++;
+      this.lastRejection=badHost?'HOST':originBlocked?'ORIGIN':'CLIENT_HEADER';
+      this.reply(res,403,{code:'FORBIDDEN'});
+      return;
+    }
+    this.headers(res);
+    if(req.method === 'OPTIONS'){res.writeHead(204);res.end();return;}
+    const pathname = new URL(req.url,'http://127.0.0.1').pathname;
+    if(pathname==='/v1/connect' && req.method==='GET') {
+      this.connectAttempts++;
+      this.lastConnect=this.now();
+      this.reply(res,200,{token:this.token,protocol:1});
+      return;
+    }
+    if(!equalSecret(req.headers['x-wab-token'],this.token)){
+      this.reply(res,403,{code:'NOT_PAIRED'});
+      return;
+    }
+    const browser = req.headers['x-wab-browser'];
+    if(!['chrome','msedge'].includes(browser)) {
+      this.reply(res,403,{code:'UNSUPPORTED_BROWSER'});
+      return;
+    }
+    if (pathname==='/v1/poll' && req.method==='GET') {
+      this.lastPoll = this.now();
+      const features=String(req.headers['x-wab-features']??'').split(',');
+      if(features.includes('target-site-v1'))this.lastTargetPoll=this.now();
+      if(features.includes('controls-v1'))this.lastControlPoll=this.now();
+      if (this.config.desktop.deniedProcesses.includes(browser)) {
+        this.reply(res,200,{job:null,extensionVersion:this.expectedExtensionVersion});return;
+      }
+      const clientId=req.headers['x-wab-session'];
+      if(typeof clientId!=='string'||!/^[a-f0-9]{32}$/.test(clientId)){
+        this.reply(res,403,{code:'BAD_CLIENT'});return;
+      }
+      for(const [id,job] of this.pending) {
+        if(job.clientId && job.clientId!==clientId && job.lease > this.now()) continue;
+        job.clientId=clientId;
+        job.browser=browser;
+        job.lease=this.now()+LEASE_MS;
+        this.reply(res,200,{job:{
+          id,deniedSites:this.config.browserBridge.deniedSites,
+          targetSite:job.targetSite,
+          ...(job.kind && job.kind!=='snapshot'?{kind:job.kind,controlId:job.command.controlId,
+            pageToken:job.command.pageToken,value:job.command.value}: {})
+        },extensionVersion:this.expectedExtensionVersion});
+        return;
+      }
+      this.reply(res,200,{job:null,extensionVersion:this.expectedExtensionVersion});
+      return;
+    }
+    if(pathname==='/v1/result' && req.method==='POST') {
+      let body;
+      try {body=await this.readBody(req);}
+      catch {this.reply(res,400,{code:'BAD_BODY'});return;}
+      if(!body || typeof body!=='object'||typeof body.id!=='string'){
+        this.reply(res,400,{code:'BAD_RESULT'});return;
+      }
+      const job=this.pending.get(body.id);
+      if(!job || job.clientId!==req.headers['x-wab-session'] || job.browser!==browser){
+        this.reply(res,409,{code:'NO_SUCH_JOB'});return;
+      }
+      this.pending.delete(body.id);
+      clearTimeout(job.timeout);
+      if(body.data?.browser !== browser){
+        job.resolve({status:'error',result:{code:'BROWSER_ID_MISMATCH'}});
+      } else {
+        job.resolve(job.kind==='snapshot'
+          ? sanitizeActiveTabResult(body.data,this.config)
+          : sanitizeBrowserControlResult(body.data,this.config,job.command));
+      }
+      this.reply(res,200,{ok:true});
+      return;
+    }
+    this.reply(res,404,{code:'NOT_FOUND'});
+  }
+
+  getStatus() {
+    if(!this.server)return {status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}};
+    const age=(timestamp)=>timestamp>0?Math.max(0,Math.floor((this.now()-timestamp)/1000)):null;
+    return {status:'ok',result:{
+      code:'BROWSER_RELAY_RUNNING',
+      connectionAttempts:this.connectAttempts,
+      rejectedRequests:this.rejectedRequests,
+      lastRejection:this.lastRejection,
+      secondsSinceConnect:age(this.lastConnect),
+      secondsSincePoll:age(this.lastPoll),
+      targetedTabSupported:this.lastTargetPoll>0 && this.now()-this.lastTargetPoll<80000,
+      browserControlsSupported:this.lastControlPoll>0 && this.now()-this.lastControlPoll<80000,
+      pendingJobs:this.pending.size,
+      port:this.port,
+      note:'Local relay metadata only; no URLs, tabs, cookies or page data'
+    }};
+  }
+
+  requestControl(command) {
+    if(!['browser.controls','browser.click','browser.fill'].includes(command?.action) ||
+       typeof command?.site!=='string')
+      return Promise.resolve({status:'denied',result:{code:'INVALID_CONTROL_REQUEST'}});
+    if(!this.server)return Promise.resolve({status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}});
+    if(!this.lastControlPoll || this.now()-this.lastControlPoll>80000)
+      return Promise.resolve({status:'unavailable',result:{code:'BROWSER_EXTENSION_RELOAD_REQUIRED'}});
+    if(this.now()-this.lastPoll>80000)
+      return Promise.resolve({status:'unavailable',result:{code:'BROWSER_EXTENSION_OFFLINE'}});
+    if(this.pending.size>=1)
+      return Promise.resolve({status:'denied',result:{code:'BROWSER_JOB_BUSY'}});
+    return this.enqueue(command.site,command.action.slice('browser.'.length),command);
+  }
+
+  enqueue(targetSite,kind='snapshot',command=null) {
+    const id=randomBytes(16).toString('hex');
+    return new Promise(resolve=>{
+      const timeout=setTimeout(()=>{
+        this.pending.delete(id);
+        resolve({status:'unavailable',result:{code:'BROWSER_EXTENSION_TIMEOUT'}});
+      },EXPIRY_MS);
+      timeout.unref?.();
+      this.pending.set(id,{resolve,timeout,clientId:null,lease:0,browser:null,targetSite,kind,command});
+    });
+  }
+
+  async requestSnapshot(targetSite = null) {
+    if(!this.server) return {status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}};
+    // Never dispatch a targeted task to an older extension which would ignore
+    // targetSite and potentially inspect an unrelated (e.g. chat) tab.
+    if(targetSite && (this.lastTargetPoll===0 || this.now()-this.lastTargetPoll>80000))
+      return {status:'unavailable',result:{code:'BROWSER_EXTENSION_RELOAD_REQUIRED'}};
+    if(this.now()-this.lastPoll>80000)
+      return {status:'unavailable',result:{code:'BROWSER_EXTENSION_OFFLINE'}};
+    if(this.pending.size>=1)
+      return {status:'denied',result:{code:'BROWSER_JOB_BUSY'}};
+    return this.enqueue(targetSite,'snapshot');
+  }
+
+  async close(){
+    for(const job of this.pending.values()){
+      clearTimeout(job.timeout);
+      job.resolve({status:'unavailable',result:{code:'BROWSER_RELAY_STOPPED'}});
+    }
+    this.pending.clear();
+    const server=this.server;
+    this.server=null;
+    if(server) await new Promise(resolve=>server.close(resolve));
+  }
+}
+
+export async function startActiveTabRelay(config) {
+  if(config.browserBridge?.enabled===false) return null;
+  const relay=new ActiveTabRelay(config);
+  try{return await relay.start();}
+  catch{return null;}
+}
