@@ -29,7 +29,31 @@ try {
                 if ($pids.Count -eq 0) { Fail 'LOCAL_HTTP_NO_LISTENER'; return }
                 if ($pids.Count -ne 1) { Fail 'LOCAL_HTTP_MULTIPLE'; return }
                 $pidNumber=[int]$pids[0]
-                if ($pidNumber -eq 4) { Fail 'LOCAL_HTTP_HTTP_SYS'; return }
+
+                if ($pidNumber -eq 4) {
+                    # HTTP.sys owns the kernel socket. A unique request queue can
+                    # identify its process family, but does not authorize writes.
+                    try {
+                        $httpState = @(& netsh.exe http show servicestate view=requestq verbose=no 2>$null)
+                        if ($LASTEXITCODE -ne 0 -or $httpState.Count -eq 0) { Fail 'LOCAL_HTTP_SYS_QUEUE_UNAVAILABLE'; return }
+                        $blocks = [regex]::Split(($httpState -join [Environment]::NewLine), '(?m)^\s{0,4}Request queue name:\s*')
+                        $ownerIds = New-Object System.Collections.Generic.List[int]
+                        foreach ($block in $blocks) {
+                            if ($block -notmatch '(?im)^\s*HTTP://(?:localhost|127\.0\.0\.1|\+|\*):80/(?:anco1/)?\s*$') { continue }
+                            $owner = [regex]::Match($block, '(?im)^\s*Process IDs:\s*\r?\n\s*(\d+)\s*$')
+                            if (!$owner.Success) { Fail 'LOCAL_HTTP_SYS_QUEUE_UNVERIFIED'; return }
+                            $ownerIds.Add([int]$owner.Groups[1].Value)
+                        }
+                        $distinct = @($ownerIds | Select-Object -Unique)
+                        if ($distinct.Count -eq 0) { Fail 'LOCAL_HTTP_SYS_QUEUE_UNVERIFIED'; return }
+                        if ($distinct.Count -ne 1) { Fail 'LOCAL_HTTP_SYS_QUEUE_AMBIGUOUS'; return }
+                        $family = (Get-Process -Id $distinct[0] -ErrorAction Stop).ProcessName.ToLowerInvariant()
+                        if ($family -eq 'iisexpress') { Fail 'LOCAL_HTTP_SYS_IIS_EXPRESS_CANDIDATE'; return }
+                        if ($family -eq 'w3wp') { Fail 'LOCAL_HTTP_SYS_IIS_WORKER_CANDIDATE'; return }
+                        Fail 'LOCAL_HTTP_SYS_OTHER_CANDIDATE'
+                        return
+                    } catch { Fail 'LOCAL_HTTP_SYS_QUEUE_UNAVAILABLE'; return }
+                }
                 $process=(Get-Process -Id $pidNumber -ErrorAction Stop).ProcessName.ToLowerInvariant()
                 $class=@{
                     'iisexpress'='IIS_EXPRESS'
