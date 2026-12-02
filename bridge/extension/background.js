@@ -167,7 +167,33 @@ async function operateControls(task) {
   // AncoTrading legacy ribbon menu B is a div.items, not a link or a button.
   // Match the exact server-rendered add_tab(name,url) navigation pattern.
   // Never accept arbitrary inline onclick JavaScript as a control.
+  // Anco1's server-rendered sidebar is separate from AncoTrading's ribbon.
+  // Recognize only the reviewed navigation handlers on the local test page.
+  function anco1Menu(el) {
+    if(origin!=='http://localhost' || location.pathname.toLowerCase()!=='/anco1/mainpage.aspx' ||
+       desired.pathname.toLowerCase()!=='/anco1/')return null;
+    const handler=String(el.getAttribute('onclick')||'').trim();
+    const group=el.matches?.('.menu_td_menuchinh div[id^="div_"][onclick]');
+    const leaf=el.matches?.('.menu_td_menuchinh td[id^="td_"][onclick]');
+    if(!group&&!leaf)return null;
+    const parsed=group
+      ? /^loadMenucon\(\s*'([A-Za-z0-9_]{1,80})'\s*,\s*'([^'\\\r\n]{1,180})'\s*\)\s*;?$/.exec(handler)
+      : /^loadContent\(\s*'([A-Za-z0-9_]{1,80})'\s*,\s*'([^'\\\r\n]{0,300})'\s*,\s*'([^'\\\r\n]{1,180})'\s*,\s*'([^'\\\r\n]{1,180})'\s*\)\s*;?$/.exec(handler);
+    if(!parsed || el.id!==(group?'div_':'td_')+parsed[1])return null;
+    if(leaf && parsed[2]){
+      try {
+        const target=new URL(parsed[2],document.baseURI);
+        if(target.origin!==origin || !target.pathname.toLowerCase().startsWith('/anco1/') ||
+           target.username || target.password)return null;
+      } catch {return null;}
+    }
+    const name=el.querySelector?.(group?':scope > span':'span.nhan_pre');
+    if(!name)return null;
+    return {label:String(name.innerText||name.textContent||''),fingerprint:handler};
+  }
   function moduleUrl(el) {
+    const anco=anco1Menu(el);
+    if(anco)return anco.fingerprint;
     if(!el.matches?.('#ribbon .tab-content .items[onclick]'))return null;
     const handler=String(el.getAttribute('onclick')||'').trim();
     const parsed=/^add_tab\(\s*'([^']{1,128})'\s*,\s*'([^']{1,300})'\s*\)\s*;?$/.exec(handler);
@@ -224,6 +250,8 @@ async function operateControls(task) {
       return 'Grid '+(table?.id||'unknown')+' row '+rowNumber+
         (selected?' [selected]':'');
     }
+    const anco=anco1Menu(el);
+    if(anco)return anco.label;
     if(moduleUrl(el)){
       const name=el.querySelector?.('.name span');
       if(name)return String(name.innerText||name.textContent||'');
@@ -273,7 +301,7 @@ async function operateControls(task) {
     return null;
   }
   function collect() {
-    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
+    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
       .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
     // Reserve a few controls for live jqGrid structure and safe row selection,
     // while keeping the existing 2-stage ribbon and detail tabs accessible.

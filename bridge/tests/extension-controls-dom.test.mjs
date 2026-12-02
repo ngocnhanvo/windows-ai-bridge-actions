@@ -8,7 +8,8 @@ import { TextEncoder } from 'node:util';
 const site='http://localhost/ancotrading/';
 const path='/ancotrading/Default-Security.aspx';
 
-async function fixture({ribbon=false,printControls=false}={}){
+async function fixture({ribbon=false,printControls=false,anco1=false}={}){
+  const path=anco1?'/anco1/MainPage.aspx':'/ancotrading/Default-Security.aspx';
   const source=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
   const start=source.indexOf('async function operateControls(task) {');
   const end=source.indexOf('\nasync function readControlJob(job)',start);
@@ -64,6 +65,19 @@ async function fixture({ribbon=false,printControls=false}={}){
     module.click=()=>{module.clicked++;module.opened=true;};
     nodes.push(module);
   }
+  let group=null,leaf=null;
+  if(anco1){
+    let expanded=false;
+    group=new FakeElement('div',{id:'div_MN_01',onclick:"loadMenucon('MN_01','Danh mục')"},'Danh mục');
+    group.matches=s=>s==='.menu_td_menuchinh div[id^="div_"][onclick]';
+    group.querySelector=s=>s===':scope > span'?{innerText:'Danh mục'}:null;
+    group.click=()=>{group.clicked++;expanded=!expanded;};
+    leaf=new FakeElement('td',{id:'td_MN_02',onclick:"loadContent('MN_02','Menu/Content/Content.aspx','Hàng hóa','Danh mục')"},'Hàng hóa');
+    leaf.matches=s=>s==='.menu_td_menuchinh td[id^="td_"][onclick]';
+    leaf.querySelector=s=>s==='span.nhan_pre'?{innerText:'Hàng hóa'}:null;
+    leaf.getBoundingClientRect=()=>({width:expanded?120:0,height:expanded?25:0});
+    nodes.push(group,leaf);
+  }
   let printToolbar=null, printChoice=null;
   if(printControls){
     printToolbar=new FakeElement('td',{title:'Trích Xuất Dữ Liệu'});
@@ -89,7 +103,7 @@ async function fixture({ribbon=false,printControls=false}={}){
     getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
     CSS:{escape:x=>x},URL,crypto:webcrypto,TextEncoder};
   const operate=runInNewContext(source.slice(start,end)+'\noperateControls',scope);
-  return {operate,link,field,save,nodes,module,printToolbar,printChoice};
+  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf};
 }
 
 test('extension enumerates controls, then clicks exact matching safe link',async()=>{
@@ -197,4 +211,28 @@ test('AncoTrading scoped jqGrid print toolbar and print choice are click-safe',a
   assert.equal(changed.controls.some(x=>x.kind==='printmenu'),false,
     'must not expose unreviewed jqGrid print toolbar');
   assert.equal(f.printToolbar.clicked,1);
+});
+
+test('Anco1 sidebar requires click group then visible leaf, with a fresh page token',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  const a=await f.operate({kind:'controls',targetSite});
+  const group=a.controls.find(x=>x.kind==='module'&&x.label==='Danh mục');
+  assert.ok(group);
+  assert.equal(a.controls.some(x=>x.label==='Hàng hóa'),false);
+  assert.equal((await f.operate({kind:'click',targetSite,controlId:group.id,pageToken:a.pageToken})).code,'CONTROL_CLICKED');
+  const b=await f.operate({kind:'controls',targetSite});
+  const leaf=b.controls.find(x=>x.kind==='module'&&x.label==='Hàng hóa');
+  assert.ok(leaf);
+  assert.notEqual(a.pageToken,b.pageToken);
+  assert.equal((await f.operate({kind:'click',targetSite,controlId:leaf.id,pageToken:a.pageToken})).code,'PAGE_CHANGED');
+  assert.equal((await f.operate({kind:'click',targetSite,controlId:leaf.id,pageToken:b.pageToken})).code,'CONTROL_CLICKED');
+  assert.equal(f.leaf.clicked,1);
+  for(const bad of ["loadContent('MN_02','https://evil.example/','Hàng hóa','Danh mục')","loadContent('MN_02','Menu/Content/Content.aspx','Hàng hóa','Danh mục');alert(1)","loadContent('OTHER','Menu/Content/Content.aspx','Hàng hóa','Danh mục')"]){
+    f.leaf.attributes.onclick=bad;
+    const snapshot=await f.operate({kind:'controls',targetSite});
+    assert.equal(snapshot.controls.some(x=>x.label==='Hàng hóa'),false);
+  }
+  const wrong=await f.operate({kind:'controls',targetSite:'http://localhost/'});
+  assert.equal(wrong.controls.some(x=>x.kind==='module'&&x.label==='Danh mục'),false);
 });

@@ -1,9 +1,9 @@
 {
   "name": "windows-ai-bridge",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "private": true,
   "type": "module",
-  "description": "Windows AI Bridge 0.6.6: scoped Excel cell range reading and synthetic COM self-test",
+  "description": "Windows AI Bridge 0.6.7: scoped Anco1 sidebar navigation",
   "engines": {
     "node": ">=22"
   },
