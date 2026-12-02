@@ -232,7 +232,54 @@ async function operateControls(task) {
       el.name === 'rdoPrintType' &&
       !!el.closest?.('#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon');
   }
+  // Anco1's reviewed read-only grids use pager + table.id and jqGrid's
+  // generated first/prev/next/last IDs. Never expose arbitrary navGrid commands.
+  const reviewedPagerGrids=new Set(['gridMD_00_DVTJQGS','gridMD_00_DSDHJQGS']);
+  function anco1Scope(){
+    return origin==='http://localhost' &&
+      location.pathname.toLowerCase()==='/anco1/mainpage.aspx' &&
+      desired.pathname.toLowerCase()==='/anco1/';
+  }
+  function pagerState(pager){
+    if(!anco1Scope() || !pager?.matches?.('div.ui-jqgrid-pager') || !visible(pager))return null;
+    const gridId=pager.id?.replace(/^pager/,'');
+    if(!reviewedPagerGrids.has(gridId) || pager.id!=='pager'+gridId)return null;
+    const box=pager.closest('.ui-jqgrid');
+    if(box?.id!=='gbox_'+gridId || box.querySelector?.('#'+pager.id)!==pager)return null;
+    const table=box.querySelector?.('#'+gridId);
+    if(!table?.matches?.('table.ui-jqgrid-btable') || !visible(table) ||
+       table.closest('.ui-jqgrid')!==box)return null;
+    const loading=box.querySelector?.('#load_'+gridId);
+    if(loading && visible(loading))return null;
+    const input=pager.querySelector?.('input.ui-pg-input');
+    const end=pager.querySelector?.('#sp_1_'+pager.id);
+    if(!(input instanceof HTMLInputElement) || !visible(input) || !end || !visible(end))return null;
+    const p=String(input.value), n=String(end.textContent||'').trim();
+    // Only numeric page metadata, never cell content or arbitrary pager text.
+    if(!/^\d{1,7}$/.test(p) || !/^\d{1,7}$/.test(n))return null;
+    const page=Number(p), total=Number(n);
+    if((total===0 && page!==0) || (total>0 && (page<1 || page>total)))return null;
+    return {gridId,page,total};
+  }
+  function pagerButton(el){
+    if(!el?.matches?.('td.ui-pg-button') || el.classList?.contains('ui-state-disabled') ||
+       el.getAttribute('aria-disabled')==='true' || el.hasAttribute('onclick') || !visible(el))return null;
+    const pager=el.closest('div.ui-jqgrid-pager');
+    const state=pagerState(pager);
+    if(!state)return null;
+    for(const [direction,icon] of [['first','first'],['prev','prev'],['next','next'],['last','end']]){
+      if(el.id!==direction+'_'+pager.id)continue;
+      if(pager.querySelector?.('#'+el.id)!==el || !el.querySelector?.('span.ui-icon-seek-'+icon))return null;
+      if((direction==='first'||direction==='prev')?state.page<=1:state.page>=state.total)return null;
+      return {...state,direction};
+    }
+    return null;
+  }
   function label(el) {
+    const page=pagerState(el);
+    if(page)return page.gridId+' page '+page.page+'/'+page.total;
+    const step=pagerButton(el);
+    if(step)return step.gridId+' '+step.direction+' '+step.page+'/'+step.total;
     if (isPrintToolbar(el)) return 'Trích Xuất Dữ Liệu ('+
       el.closest('[id$="-pager"]').id.replace(/-pager$/,'')+')';
     // Grid probes reveal only grid IDs, row positions and counts; never row content.
@@ -339,9 +386,19 @@ async function operateControls(task) {
         typeof el.querySelectorAll==='function' && visible(el))
       .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);
     const grids=tables.slice(0,3).map(el=>({el,kind:'gridinfo'}));
-    const localAnco1=origin==='http://localhost' &&
-      location.pathname.toLowerCase()==='/anco1/mainpage.aspx' &&
-      desired.pathname.toLowerCase()==='/anco1/';
+    const localAnco1=anco1Scope();
+    const pageControls=localAnco1?tables.slice(0,3).flatMap(table=>{
+      if(!reviewedPagerGrids.has(table.id))return [];
+      const pager=table.closest('.ui-jqgrid')?.querySelector?.('#pager'+table.id);
+      const state=pagerState(pager);
+      if(!state)return [];
+      const out=[{el:pager,kind:'gridpage'}];
+      for(const direction of ['first','prev','next','last']){
+        const el=pager.querySelector?.('#'+direction+'_'+pager.id);
+        if(pagerButton(el))out.push({el,kind:'gridpager'});
+      }
+      return out;
+    }):[];
     const scanTables=localAnco1?tables.slice(0,3):tables;
     const rowGroups=scanTables.map(table=>Array.from(table.querySelectorAll('tr.jqgrow'))
       .filter(visible).map(el=>({el,kind:'gridrow'})));
@@ -370,8 +427,9 @@ async function operateControls(task) {
        !!x.el.closest?.('.ui-dialog')?.querySelector?.(
          '#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon')));
     const rest=ordinary.filter(x=>!featured.includes(x) &&
-      (!localAnco1 || !['gridinfo','gridrow','gridcheck'].includes(x.kind)));
-    const reserved=[...featured.slice(0,18),...grids,...gridRows,...gridChecks];
+      (!localAnco1 || (!['gridinfo','gridrow','gridcheck'].includes(x.kind) &&
+         !x.el.closest?.('div.ui-jqgrid-pager')?.id?.match(/^pagergridMD_00_(?:DVTJQGS|DSDHJQGS)$/))));
+    const reserved=[...featured.slice(0,18),...grids,...gridRows,...gridChecks,...pageControls];
     const entries=localAnco1 && grids.length ?
       [...rest.slice(0,Math.max(0,MAX-reserved.length)),...reserved].slice(0,MAX) :
       grids.length ?
@@ -420,6 +478,11 @@ async function operateControls(task) {
   const beforeUrl=safeUrl();
 
   if(task.kind==='click'){
+    if(chosen.kind==='gridpager'){
+      if(!pagerButton(el))return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+      el.click();
+      return {status:'ok',code:'CONTROL_CLICKED',controlId:task.controlId,url:beforeUrl};
+    }
     if(chosen.kind==='printmenu' || chosen.kind==='printchoice'){
       if(chosen.kind==='printmenu'?!isPrintToolbar(el):!isPrintChoice(el))
         return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};

@@ -137,3 +137,20 @@ test('extension operates only on stable snapshot control IDs, never arbitrary JS
   assert.match(js,/world:'ISOLATED'/);
   assert.doesNotMatch(js,/eval\(|new Function\(|executeScript\(\{[^}]*code:/);
 });
+
+test('pager metadata is restricted to reviewed Anco1 grids and numeric labels',()=>{
+  const local='http://localhost/anco1/';
+  const cfg={...config,browserBridge:{...config.browserBridge,deniedSites:[]}};
+  const raw={browser:'chrome',status:'ok',url:local+'MainPage.aspx',pageToken:token,controls:[
+    {id:'c0',kind:'gridpage',label:'gridMD_00_DVTJQGS page 1/2'},
+    {id:'c1',kind:'gridpager',label:'gridMD_00_DVTJQGS next 1/2'},
+    {id:'c2',kind:'gridpager',label:'gridMD_00_OTHER next 1/2'},
+    {id:'c3',kind:'gridpage',label:'gridMD_00_DVTJQGS page PRIVATE/2'},
+    {id:'c4',kind:'gridpager',label:'gridMD_00_DVTJQGS delete 1/2'}
+  ]};
+  const r=sanitizeBrowserControlResult(raw,cfg,{...command('browser.controls'),site:local});
+  assert.equal(r.status,'ok');
+  assert.deepEqual(r.result.controls.map(x=>x.id),['c0','c1']);
+  const other=sanitizeBrowserControlResult({...raw,url:site+'Default-Security.aspx'},cfg,command('browser.controls'));
+  assert.equal(other.result.controls.length,0);
+});

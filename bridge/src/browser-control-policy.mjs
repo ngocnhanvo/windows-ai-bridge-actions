@@ -7,7 +7,7 @@ const ERROR_CODES = new Set([
   'CONTROL_NOT_FOUND','PAGE_CHANGED','CONTROL_NOT_ACTIONABLE','SENSITIVE_FIELD',
   'ACTION_BLOCKED','VALUE_REJECTED','BROWSER_CONTROL_UNSUPPORTED'
 ]);
-const CONTROL_KINDS = new Set(['link','button','module','field','gridinfo','gridrow','gridcheck']);
+const CONTROL_KINDS = new Set(['link','button','module','field','gridinfo','gridrow','gridcheck','gridpage','gridpager']);
 const PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const CONTROL_ID = /^c(?:[0-9]|[1-4][0-9])$/;
 const MAX_CONTROLS = 50;
@@ -36,7 +36,13 @@ export function sanitizeBrowserControlResult(raw, config, command) {
     const controls=raw.controls.slice(0,MAX_CONTROLS).filter(item=>
       item && typeof item==='object' && CONTROL_ID.test(item.id??'') &&
       CONTROL_KINDS.has(item.kind) &&
-      typeof item.label==='string'
+      typeof item.label==='string' &&
+      (!['gridpage','gridpager'].includes(item.kind) ||
+        (url.origin==='http://localhost' && url.pathname.toLowerCase()==='/anco1/mainpage.aspx' &&
+         site.pathname.toLowerCase()==='/anco1/' &&
+         (item.kind==='gridpage'
+           ? /^gridMD_00_(?:DVTJQGS|DSDHJQGS) page \d{1,7}\/\d{1,7}$/.test(item.label)
+           : /^gridMD_00_(?:DVTJQGS|DSDHJQGS) (?:first|prev|next|last) \d{1,7}\/\d{1,7}$/.test(item.label))))
     ).map(item=>({id:item.id,kind:item.kind,label:sanitizeUiLabel(item.label)}));
     return {status:'ok',result:{
       browser:raw.browser,origin:url.origin,path,pageToken:raw.pageToken,controls,
