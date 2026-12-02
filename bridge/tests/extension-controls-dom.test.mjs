@@ -444,13 +444,6 @@ test('explicit unit read returns only two reviewed visible cells; no click, othe
     cell.closest=s=>s==='tr.jqgrow'?row:null;
     cell.querySelector=()=>null;
   }
-  const codeFilter=new f.HTMLInputElement('dvt_sp.ma_edi');
-  const nameFilter=new f.HTMLInputElement('dvt_sp.ten_dvt');
-  codeFilter.id='gs_ma_edi';nameFilter.id='gs_ten_dvt';
-  for(const filter of [codeFilter,nameFilter])
-    filter.closest=s=>s==='.ui-jqgrid'?box:s==='.ui-jqgrid-hdiv'||s==='tr.ui-search-toolbar'?box:null;
-  box.querySelectorAll=s=>s==='input[name="dvt_sp.ma_edi"],select[name="dvt_sp.ma_edi"]'?[codeFilter]:
-    s==='input[name="dvt_sp.ten_dvt"],select[name="dvt_sp.ten_dvt"]'?[nameFilter]:[];
   row.querySelectorAll=s=>s==='td[aria-describedby="'+id+'_ma_edi"]'?[code]:
     s==='td[aria-describedby="'+id+'_ten_dvt"]'?[name]:[];
   f.nodes.push(table,row,pager);
@@ -469,9 +462,10 @@ test('explicit unit read returns only two reviewed visible cells; no click, othe
   name.opacity='1';name.innerText='test@example.com';
   assert.equal((await f.operate(args)).code,'UNIT_NAME_FORMAT');
   name.innerText='Cái';
-  codeFilter.id='gs_other_column';
+  const originalCells=row.querySelectorAll;
+  row.querySelectorAll=s=>s==='td[aria-describedby="'+id+'_ma_edi"]'?[]:originalCells(s);
   assert.equal((await f.operate(args)).code,'UNIT_CODE_CELL');
-  codeFilter.id='gs_ma_edi';
+  row.querySelectorAll=originalCells;
   assert.equal((await f.operate(args)).code,'UNIT_ROW_READ');
   table.id='gridMD_00_OTHER';
   a=await f.operate({kind:'controls',targetSite});

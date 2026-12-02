@@ -487,17 +487,10 @@ async function operateControls(task) {
     if(box?.id!=='gbox_'+id || box.querySelector('#'+id)!==table ||
        !pagerState(box.querySelector('#pager'+id)))
       return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
-    function cell(column){
-      // Identify the actual visible search control in this grid; jqGrid
-      // uses SQL index as name and the column alias as gs_ ID.
-      const filters=Array.from(box.querySelectorAll('input[name="'+column+'"],select[name="'+column+'"]'))
-        .filter(f=>visible(f) && f.closest('.ui-jqgrid')===box &&
-          f.closest('tr.ui-search-toolbar') && f.closest('.ui-jqgrid-hdiv'));
-      if(!filters.length)return {error:'FILTER'};
-      const aliases=[...new Set(filters.map(f=>String(f.id||'').replace(/^gs_/,'')))];
-      if(aliases.length!==1 || !/^[A-Za-z0-9_.-]{1,64}$/.test(aliases[0]) ||
-         filters.some(f=>!String(f.id||'').startsWith('gs_')))return {error:'ALIAS'};
-      const alias=aliases[0];
+    function cell(alias){
+      // Reviewed fixed entity/form fields for MD_00_DVTJQGS. No dynamic
+      // filter lookup: filter SQL indexes and column aliases differ.
+      if(!['ma_edi','ten_dvt'].includes(alias))return {error:'ALIAS'};
       const cells=Array.from(el.querySelectorAll('td[aria-describedby="'+id+'_'+alias+'"]'));
       if(cells.length!==1 || cells[0].closest('tr.jqgrow')!==el)return {error:'CELL'};
       if(!visible(cells[0]))return {error:'HIDDEN'};
@@ -506,7 +499,7 @@ async function operateControls(task) {
       if(cells[0].querySelector('input,textarea,select,button,[contenteditable]'))return {error:'EDITOR'};
       return {value:String(cells[0].innerText||'').trim()};
     }
-    const a=cell('dvt_sp.ma_edi'), b=cell('dvt_sp.ten_dvt');
+    const a=cell('ma_edi'), b=cell('ten_dvt');
     const code=a.value, name=b.value;
     const reject=reason=>({status:'unavailable',code:reason,url:beforeUrl});
     if(a.error)return reject('UNIT_CODE_'+a.error);
