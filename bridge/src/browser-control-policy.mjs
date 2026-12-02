@@ -6,12 +6,33 @@ const ERROR_CODES = new Set([
   'SITE_BLOCKED','BROWSER_EXTENSION_PERMISSION_REQUIRED','ACTIVE_TAB_CHANGED',
   'CONTROL_NOT_FOUND','PAGE_CHANGED','CONTROL_NOT_ACTIONABLE','SENSITIVE_FIELD',
   'ACTION_BLOCKED','VALUE_REJECTED','BROWSER_CONTROL_UNSUPPORTED',
+  'GRID_STRUCTURE','GRID_CHANGED','GRID_COLUMN_BLOCKED','GRID_RANGE',
   ...['CODE','NAME'].flatMap(field=>['FILTER','ALIAS','CELL','HIDDEN','EDITOR','FORMAT'].map(reason=>'UNIT_'+field+'_'+reason))
 ]);
 const CONTROL_KINDS = new Set(['link','button','module','field','gridinfo','gridrow','gridcheck','gridpage','gridpager']);
 const PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const CONTROL_ID = /^c(?:[0-9]|[1-4][0-9])$/;
 const MAX_CONTROLS = 50;
+
+
+// Generic field classification: no per-module allowlist. Protect credential,
+// identity/contact and free-form note columns regardless of displayed module.
+function gridProtected(key,title){
+  const n=(key+' '+title).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+    .replace(/đ/g,'d').replace(/[^a-z0-9]/g,'');
+  return /(?:password|matkhau|passwd|secret|token|apikey|credential|cookie|sessionid|otp|cccd|cmnd|passport|hochieu|email|dienthoai|phone|mobile|fax|diachi|address|bankaccount|taikhoannganhang|sotaikhoan|cardnumber|creditcard|username|taikhoan|nguoidung|nhanvien|employee|customer|khachhang|doitac|supplier|nhacungung|nhacungcap|contact|lienhe|nguoinhan|nguoinhap|nguoitao|nguoisua|ghichu|comment|note)/.test(n) ||
+    /(?:^|[_.])(?:id|rn|cb|subgrid)(?:$|[_.])|_id$/i.test(key);
+}
+function gridValue(value){
+  if(typeof value!=='string')return {state:'unavailable'};
+  const v=value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim();
+  if(v.length>120 || /[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?:https?:\/\/|www\.)|(?:\+?\d[\s().-]*){9,}|\b(?:[a-f0-9]{24,}|eyJ[A-Za-z0-9_.-]{20,})\b/i.test(v))
+    return {state:'redacted'};
+  return {state:'ok',value:v};
+}
+
+const GRID_ID=/^gridMD_[A-Za-z0-9_]{1,76}$/;
+const GRID_KEY=/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
 
 export function sanitizeBrowserControlResult(raw, config, command) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
@@ -49,6 +70,52 @@ export function sanitizeBrowserControlResult(raw, config, command) {
       browser:raw.browser,origin:url.origin,path,pageToken:raw.pageToken,controls,
       note:'Control labels only, no input values or passwords; IDs are valid for this exact page snapshot'
     }};
+  }
+  if(['browser.grid.schema','browser.grid.read'].includes(command.action)){
+    const fail=()=>({status:'error',result:{code:'BAD_GRID_RESPONSE'}});
+    if(command.site!=='http://localhost/anco1/'||url.origin!=='http://localhost'||
+       url.pathname.toLowerCase()!=='/anco1/mainpage.aspx'||raw.controlId!==command.controlId||
+       typeof raw.gridId!=='string'||!GRID_ID.test(raw.gridId)||raw.gridId.endsWith('_frozen')||
+       !PAGE_TOKEN.test(raw.gridToken??'')||!Array.isArray(raw.columns)||
+       raw.columns.length<1||raw.columns.length>128)return fail();
+    const columns=[];
+    for(const c of raw.columns){
+      if(!c||typeof c.key!=='string'||!GRID_KEY.test(c.key)||typeof c.title!=='string'||
+         c.title.length>80||typeof c.readable!=='boolean'||columns.some(x=>x.key===c.key))return fail();
+      columns.push({key:c.key,title:sanitizeUiLabel(c.title)||c.key,readable:c.readable&&!gridProtected(c.key,c.title)});
+    }
+    const base={browser:raw.browser,origin:url.origin,path,controlId:command.controlId,
+      gridId:raw.gridId,gridToken:raw.gridToken,columns};
+    if(command.action==='browser.grid.schema'){
+      if(raw.code!=='GRID_SCHEMA'||!Number.isSafeInteger(raw.rowCount)||raw.rowCount<0||raw.rowCount>10000||
+         !Number.isSafeInteger(raw.selectedCount)||raw.selectedCount<0||raw.selectedCount>raw.rowCount||
+         !Array.isArray(raw.selectedRows)||raw.selectedRows.length!==Math.min(raw.selectedCount,100)||
+         raw.selectedRows.some((n,i)=>!Number.isSafeInteger(n)||n<1||n>raw.rowCount||(i>0&&n<=raw.selectedRows[i-1])))return fail();
+      return {status:'ok',result:{code:'GRID_SCHEMA',...base,rowCount:raw.rowCount,
+        selectedCount:raw.selectedCount,selectedRows:raw.selectedRows,
+        note:'Visible column schema and row positions only; no cell values'}};
+    }
+    if(raw.code!=='GRID_READ'||raw.gridToken!==command.gridToken||
+       !Array.isArray(command.columns)||columns.length!==command.columns.length||
+       columns.some((c,i)=>!c.readable||c.key!==command.columns[i])||
+       !Array.isArray(raw.rows)||!raw.rows.length||raw.rows.length*columns.length>48)return fail();
+    if(command.rowMode==='range'&&raw.rows.length!==command.rowCount)return fail();
+    const rows=[];
+    for(const r of raw.rows){
+      if(!r||!Number.isSafeInteger(r.position)||r.position<1||r.position>10000||
+         (rows.length&&r.position<=rows.at(-1).position)||
+         (command.rowMode==='range'&&r.position!==command.rowStart+rows.length)||
+         !Array.isArray(r.values)||r.values.length!==columns.length)return fail();
+      const values=[];
+      for(const cell of r.values){
+        if(!cell||!['ok','redacted','unavailable'].includes(cell.state))return fail();
+        if(cell.state==='ok'&&typeof cell.value!=='string')return fail();
+        values.push(cell.state==='ok'?gridValue(cell.value):{state:cell.state});
+      }
+      rows.push({position:r.position,values});
+    }
+    return {status:'ok',result:{code:'GRID_READ',...base,rows,
+      note:'Explicit bounded read of visible cells. Protected columns and suspicious values excluded.'}};
   }
   if(command.action==='browser.unit.read'){
     const unit=raw.unit;

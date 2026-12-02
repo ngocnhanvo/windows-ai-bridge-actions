@@ -471,3 +471,64 @@ test('explicit unit read returns only two reviewed visible cells; no click, othe
   a=await f.operate({kind:'controls',targetSite});
   assert.equal((await f.operate({...args,pageToken:a.pageToken,controlId:a.controls.find(x=>x.kind==='gridrow').id})).code,'ACTION_BLOCKED');
 });
+
+test('generic Anco1 grid reader discovers novel schema, reads range and selected rows, blocks protected cells',async()=>{
+  const f=await fixture({anco1:true}), targetSite='http://localhost/anco1/';
+  const id='gridMD_01_NEW_MODULE';
+  const box=new f.FakeElement('div',{id:'gbox_'+id});
+  const table=new f.FakeElement('table',{id});
+  const hdiv=new f.FakeElement('div');
+  const specs=[['ma_hang','Mã hàng'],['sl','Số lượng'],['email','Email'],['hidden','Hidden']];
+  const heads=specs.map(([key,title])=>{
+    const h=new f.FakeElement('th',{id:id+'_'+key},title);
+    h.closest=s=>s==='.ui-jqgrid'?box:s==='.ui-jqgrid-hdiv'?hdiv:null;
+    h.querySelector=()=>null;
+    if(key==='hidden')h.opacity='0';
+    return h;
+  });
+  let rows=['r1','r2'].map((rid,i)=>{
+    const row=new f.FakeElement('tr',{id:rid,'aria-selected':i===1?'true':'false'});
+    row.matches=s=>s==='tr.jqgrow';
+    row.closest=s=>s==='table.ui-jqgrid-btable'?table:null;
+    row.classList={contains:()=>false};
+    row.querySelector=()=>null;
+    const cells=specs.map(([key],j)=>{
+      const c=new f.FakeElement('td',{'aria-describedby':id+'_'+key},['SP-'+(i+1),String(10+i),'secret@example.com','HIDDEN'][j]);
+      c.closest=s=>s==='tr.jqgrow'?row:null;c.querySelector=()=>null;return c;
+    });
+    row.querySelectorAll=s=>cells.filter(c=>s==='td[aria-describedby="'+c.getAttribute('aria-describedby')+'"]');
+    return row;
+  });
+  table.matches=s=>s==='table.ui-jqgrid-btable';
+  table.querySelectorAll=s=>s==='tr.jqgrow'?rows:[];
+  table.closest=s=>s==='.ui-jqgrid'?box:null;
+  box.querySelector=s=>s==='#'+id?table:null;
+  box.querySelectorAll=s=>s==='th[id]'?heads:[];
+  f.nodes.push(table,...rows);
+  const list=await f.operate({kind:'controls',targetSite});
+  const c=list.controls.find(x=>x.kind==='gridinfo');
+  const base={targetSite,controlId:c.id,pageToken:list.pageToken};
+  const schema=await f.operate({...base,kind:'grid.schema'});
+  assert.equal(schema.code,'GRID_SCHEMA');
+  assert.deepEqual(Array.from(schema.columns,x=>x.key),['ma_hang','sl','email']);
+  assert.equal(schema.columns[2].readable,false);
+  assert.equal(schema.rowCount,2);
+  assert.deepEqual(Array.from(schema.selectedRows),[2]);
+  const args={...base,kind:'grid.read',gridToken:schema.gridToken,columns:['ma_hang','sl'],rowMode:'range',rowStart:1,rowCount:2};
+  const result=await f.operate(args);
+  assert.equal(result.code,'GRID_READ');
+  assert.equal(result.rows[0].values[0].value,'SP-1');
+  assert.equal(result.rows[1].values[1].value,'11');
+  assert.equal(JSON.stringify(result).includes('secret@example.com'),false);
+  assert.equal(JSON.stringify(result).includes('HIDDEN'),false);
+  assert.equal((await f.operate({...args,columns:['email']})).code,'GRID_COLUMN_BLOCKED');
+  assert.equal((await f.operate({...args,columns:['hidden']})).code,'GRID_COLUMN_BLOCKED');
+  const selected=await f.operate({...args,rowMode:'selected'});
+  assert.equal(selected.rows.length,1);
+  assert.equal(selected.rows[0].position,2);
+  assert.equal(rows[0].clicked+rows[1].clicked,0);
+  assert.equal((await f.operate({...args,gridToken:'0'.repeat(24)})).code,'GRID_CHANGED');
+  rows=rows.slice().reverse();
+  const changed=await f.operate({...args});
+  assert.ok(['PAGE_CHANGED','GRID_CHANGED'].includes(changed.code));
+});

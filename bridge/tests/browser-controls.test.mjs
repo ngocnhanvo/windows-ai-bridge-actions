@@ -171,3 +171,34 @@ test('unit read is explicit, scoped to localhost Anco1, and exports only validat
   assert.ok(!JSON.stringify(result).includes('PRIVATE'));
   assert.equal(sanitizeBrowserControlResult({...raw,unit:{code:'PCS',name:'a@b.com'}},cfg,cmd).status,'error');
 });
+
+test('generic grid commands require scoped explicit columns, token and bounded rows',()=>{
+  const local='http://localhost/anco1/';
+  const schema={...command('browser.grid.schema'),site:local,controlId:'c2',pageToken:token};
+  const read={...schema,action:'browser.grid.read',gridToken:token,columns:['ma_hang','sl'],rowMode:'range',rowStart:1,rowCount:24};
+  assert.deepEqual(parseCommand(formatCommand(schema)),schema);
+  assert.deepEqual(parseCommand(formatCommand(read)),read);
+  assert.throws(()=>parseCommand(formatCommand({...read,rowCount:25})),/BAD_GRID_RANGE/);
+  assert.throws(()=>parseCommand(formatCommand({...read,columns:['ma_hang','ma_hang']})),/BAD_GRID_COLUMNS/);
+  assert.throws(()=>parseCommand(formatCommand({...read,site})),/BAD_TARGET_SITE/);
+  assert.throws(()=>parseCommand(formatCommand({...schema,columns:['ma_hang']})),/GRID_FIELDS_NOT_APPLICABLE/);
+  assert.throws(()=>parseCommand(formatCommand({...read,rowMode:'selected'})),/BAD_GRID_RANGE/);
+  const selected={...read,rowMode:'selected'};delete selected.rowStart;delete selected.rowCount;
+  assert.deepEqual(parseCommand(formatCommand(selected)),selected);
+  const cfg={...config,browserBridge:{...config.browserBridge,deniedSites:[]}};
+  const base={browser:'chrome',status:'ok',url:local+'MainPage.aspx',controlId:'c2',gridId:'gridMD_01_GENERIC',gridToken:token};
+  const rawSchema={...base,code:'GRID_SCHEMA',rowCount:50,selectedCount:1,selectedRows:[2],
+    columns:[{key:'ma_hang',title:'Mã hàng',readable:true},{key:'customer_email',title:'Email',readable:true}]};
+  const clean=sanitizeBrowserControlResult(rawSchema,cfg,schema);
+  assert.equal(clean.status,'ok');
+  assert.equal(clean.result.columns[1].readable,false);
+  const cmd={...read,rowCount:1};
+  const raw={...base,code:'GRID_READ',columns:[{key:'ma_hang',title:'Mã hàng',readable:true},{key:'sl',title:'Số lượng',readable:true}],
+    rows:[{position:1,values:[{state:'ok',value:'SP-123'},{state:'ok',value:'mail@example.com'}]}]};
+  const result=sanitizeBrowserControlResult(raw,cfg,cmd);
+  assert.equal(result.status,'ok');
+  assert.deepEqual(result.result.rows[0].values,[{state:'ok',value:'SP-123'},{state:'redacted'}]);
+  assert.equal(sanitizeBrowserControlResult({...raw,columns:[{key:'ma_hang',title:'Khách hàng',readable:true},raw.columns[1]]},cfg,cmd).status,'error');
+  assert.equal(sanitizeBrowserControlResult({...raw,gridToken:'b'.repeat(24)},cfg,cmd).status,'error');
+  assert.equal(sanitizeBrowserControlResult({...raw,rows:[{position:2,values:raw.rows[0].values}]},cfg,cmd).status,'error');
+});

@@ -6,7 +6,7 @@ import { sanitizeBrowserControlResult } from './browser-control-policy.mjs';
 
 export const EXTENSION_ID = 'namkommocdlkehnjnmfdncklmnojeokd';
 export const EXTENSION_ORIGIN = 'chrome-extension://' + EXTENSION_ID;
-const MAX_BODY = 16384;
+const MAX_BODY = 65536; // bounded schema and explicit reads
 const EXPIRY_MS = 70000;
 const LEASE_MS = 18000;
 
@@ -137,7 +137,9 @@ export class ActiveTabRelay {
           id,deniedSites:this.config.browserBridge.deniedSites,
           targetSite:job.targetSite,
           ...(job.kind && job.kind!=='snapshot'?{kind:job.kind,controlId:job.command.controlId,
-            pageToken:job.command.pageToken,value:job.command.value}: {})
+            pageToken:job.command.pageToken,value:job.command.value,
+            gridToken:job.command.gridToken,columns:job.command.columns,rowMode:job.command.rowMode,
+            rowStart:job.command.rowStart,rowCount:job.command.rowCount}: {})
         },extensionVersion:this.expectedExtensionVersion});
         return;
       }
@@ -189,7 +191,7 @@ export class ActiveTabRelay {
   }
 
   requestControl(command) {
-    if(!['browser.controls','browser.click','browser.fill','browser.unit.read'].includes(command?.action) ||
+    if(!['browser.controls','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command?.action) ||
        typeof command?.site!=='string')
       return Promise.resolve({status:'denied',result:{code:'INVALID_CONTROL_REQUEST'}});
     if(!this.server)return Promise.resolve({status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}});

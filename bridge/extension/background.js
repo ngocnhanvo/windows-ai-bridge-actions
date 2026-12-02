@@ -452,6 +452,23 @@ async function operateControls(task) {
           fingerprint:[x.kind,el.localName,type,el.name||'',el.id||'',name,href].join('|')};
       });
   }
+
+  // Generic field classification: no per-module allowlist. Protect credential,
+  // identity/contact and free-form note columns regardless of displayed module.
+  function gridProtected(key,title){
+    const n=(key+' '+title).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+      .replace(/đ/g,'d').replace(/[^a-z0-9]/g,'');
+    return /(?:password|matkhau|passwd|secret|token|apikey|credential|cookie|sessionid|otp|cccd|cmnd|passport|hochieu|email|dienthoai|phone|mobile|fax|diachi|address|bankaccount|taikhoannganhang|sotaikhoan|cardnumber|creditcard|username|taikhoan|nguoidung|nhanvien|employee|customer|khachhang|doitac|supplier|nhacungung|nhacungcap|contact|lienhe|nguoinhan|nguoinhap|nguoitao|nguoisua|ghichu|comment|note)/.test(n) ||
+      /(?:^|[_.])(?:id|rn|cb|subgrid)(?:$|[_.])|_id$/i.test(key);
+  }
+  function gridValue(value){
+    if(typeof value!=='string')return {state:'unavailable'};
+    const v=value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim();
+    if(v.length>120 || /[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?:https?:\/\/|www\.)|(?:\+?\d[\s().-]*){9,}|\b(?:[a-f0-9]{24,}|eyJ[A-Za-z0-9_.-]{20,})\b/i.test(v))
+      return {state:'redacted'};
+    return {state:'ok',value:v};
+  }
+
   const controls=collect();
   const snapshot=JSON.stringify([safeUrl(),controls.map(x=>x.fingerprint)]);
   const bytes=new TextEncoder().encode(snapshot);
@@ -461,7 +478,7 @@ async function operateControls(task) {
     status:'ok',url:safeUrl(),pageToken,
     controls:controls.map(({id,kind,label})=>({id,kind,label}))
   };
-  if(!['click','fill','unit.read'].includes(task.kind) || task.pageToken!==pageToken)
+  if(!['click','fill','unit.read','grid.schema','grid.read'].includes(task.kind) || task.pageToken!==pageToken)
     return {status:'unavailable',code:'PAGE_CHANGED',url:safeUrl()};
 
   // After the asynchronous digest, verify every descriptor still matches the
@@ -476,6 +493,77 @@ async function operateControls(task) {
   const el=chosen.el;
   if(!visible(el))return {status:'unavailable',code:'CONTROL_NOT_ACTIONABLE',url:safeUrl()};
   const beforeUrl=safeUrl();
+
+  if(task.kind==='grid.schema'||task.kind==='grid.read'){
+    const reject=code=>({status:'unavailable',code,url:beforeUrl});
+    // Scope by reviewed jqGrid structure, not the business module name.
+    if(!anco1Scope() || chosen.kind!=='gridinfo' ||
+       !/^gridMD_[A-Za-z0-9_]{1,76}$/.test(el.id||'') ||
+       el.id.endsWith('_frozen') || !el.matches('table.ui-jqgrid-btable'))return reject('ACTION_BLOCKED');
+    const table=el, id=table.id, box=table.closest('.ui-jqgrid');
+    if(box?.id!=='gbox_'+id || box.querySelector('#'+id)!==table)return reject('GRID_STRUCTURE');
+    function describe(){
+      if(!visible(table)||table.closest('.ui-jqgrid')!==box||
+         box.querySelector('#'+id)!==table)return null;
+      const load=box.querySelector('#load_'+id);
+      if(load&&visible(load))return null;
+      const prefix=id+'_', seen=new Set(), columns=[];
+      for(const header of box.querySelectorAll('th[id]')){
+        if(!header.id.startsWith(prefix)||!visible(header)||
+           header.closest('.ui-jqgrid')!==box||!header.closest('.ui-jqgrid-hdiv')||
+           header.closest('.frozen-div'))continue;
+        const key=header.id.slice(prefix.length);
+        if(!/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(key)||['rn','cb','subgrid'].includes(key))continue;
+        if(seen.has(key))return null; // ambiguous header, never guess
+        seen.add(key);
+        const title=String(header.querySelector?.('.ui-jqgrid-sortable')?.innerText||header.innerText||key)
+          .replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
+        columns.push({key,title:title||key,readable:!gridProtected(key,title)});
+      }
+      if(!columns.length||columns.length>128)return null;
+      const rows=Array.from(table.querySelectorAll('tr.jqgrow')).filter(r=>
+        visible(r)&&r.closest('table.ui-jqgrid-btable')===table&&r.id&&r.id!=='0'&&r.id!=='notData(404)');
+      if(rows.length>10000||new Set(rows.map(r=>r.id)).size!==rows.length)return null;
+      const selectedRows=rows.flatMap((r,i)=>r.classList.contains('ui-state-highlight')||
+        r.getAttribute('aria-selected')==='true'||!!r.querySelector('input.cbox:checked')?[i+1]:[]);
+      const identity=JSON.stringify([pageToken,id,columns,rows.map(r=>r.id),selectedRows]);
+      return {columns,rows,selectedRows,identity};
+    }
+    const first=describe();
+    if(!first)return reject('GRID_STRUCTURE');
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(first.identity));
+    const gridToken=Array.from(new Uint8Array(digest).slice(0,12),b=>b.toString(16).padStart(2,'0')).join('');
+    const current=describe();
+    if(!current||current.identity!==first.identity||current.rows.some((r,i)=>r!==first.rows[i]))return reject('PAGE_CHANGED');
+    if(task.kind==='grid.schema')return {status:'ok',code:'GRID_SCHEMA',url:beforeUrl,
+      controlId:task.controlId,gridId:id,gridToken,rowCount:current.rows.length,
+      selectedCount:current.selectedRows.length,selectedRows:current.selectedRows.slice(0,100),columns:current.columns};
+    if(task.gridToken!==gridToken)return reject('GRID_CHANGED');
+    if(!Array.isArray(task.columns)||task.columns.length<1||task.columns.length>12||
+       new Set(task.columns).size!==task.columns.length)return reject('GRID_COLUMN_BLOCKED');
+    const columns=task.columns.map(key=>current.columns.find(c=>c.key===key));
+    if(columns.some(c=>!c?.readable))return reject('GRID_COLUMN_BLOCKED');
+    let positions;
+    if(task.rowMode==='selected'){
+      positions=current.selectedRows;
+    }else if(task.rowMode==='range'&&Number.isSafeInteger(task.rowStart)&&
+       Number.isSafeInteger(task.rowCount)&&task.rowStart>=1&&task.rowCount>=1&&
+       task.rowStart+task.rowCount-1<=current.rows.length&&task.rowCount<=48){
+      positions=Array.from({length:task.rowCount},(_,i)=>task.rowStart+i);
+    }else return reject('GRID_RANGE');
+    if(!positions.length||positions.length*columns.length>48)return reject('GRID_RANGE');
+    const rows=positions.map(position=>{
+      const row=current.rows[position-1];
+      return {position,values:columns.map(c=>{
+        const cells=Array.from(row.querySelectorAll('td[aria-describedby="'+id+'_'+c.key+'"]'));
+        if(cells.length!==1||cells[0].closest('tr.jqgrow')!==row||!visible(cells[0]))return {state:'unavailable'};
+        if(cells[0].querySelector('input,textarea,select,button,[contenteditable]'))return {state:'unavailable'};
+        return gridValue(String(cells[0].innerText||''));
+      })};
+    });
+    return {status:'ok',code:'GRID_READ',url:beforeUrl,controlId:task.controlId,
+      gridId:id,gridToken,columns,rows};
+  }
 
   if(task.kind==='unit.read'){
     // Explicit one-row read of two reviewed visible dictionary columns.
@@ -620,7 +708,8 @@ async function readControlJob(job) {
     const result=await chrome.scripting.executeScript({
       target:{tabId:tab.id},world:'ISOLATED',func:operateControls,
       args:[{kind:job.kind,targetSite:job.targetSite,
-        controlId:job.controlId,pageToken:job.pageToken,value:job.value}]
+        controlId:job.controlId,pageToken:job.pageToken,value:job.value,
+        gridToken:job.gridToken,columns:job.columns,rowMode:job.rowMode,rowStart:job.rowStart,rowCount:job.rowCount}]
     });
     const data=result?.[0]?.result;
     if(!data || data.url!==before.origin+before.pathname)
@@ -687,7 +776,7 @@ async function poll() {
       return;
     }
     if(job && /^[a-f0-9]{32}$/.test(job.id??'')) {
-      const data=job.kind && ['controls','click','fill','unit.read'].includes(job.kind)
+      const data=job.kind && ['controls','click','fill','unit.read','grid.schema','grid.read'].includes(job.kind)
         ? await readControlJob(job) : await readSnapshot(job);
       await api('/v1/result',{
         method:'POST',headers:{'Content-Type':'application/json'},
