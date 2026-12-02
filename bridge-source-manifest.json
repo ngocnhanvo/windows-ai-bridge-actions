@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "6a626b66b8876cf32e930d0334c555c0ba8b0c15",
-  "note": "Audited Bridge v0.7.7 source snapshot; localhost listener family diagnostics only. No credentials, process command lines or user data. CI PR validates both Windows/Linux against private source 6a626b66b8876cf32e930d0334c555c0ba8b0c15.",
+  "originCommit": "3dd0a177b7ca796ceebc0323b091fcea2304322d",
+  "note": "Reviewed Bridge v0.7.8 snapshot. HTTP.sys request queue owner classification only; no process IDs, configuration, paths, credentials or customer data exported. Read-only diagnosis cannot authorize business mutations.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -14,7 +14,7 @@
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "6ed73392e185a42ed029576dbc8e71d9d29e7b5f"
+      "sha1": "a965246b1e3bef9783544b0f2f6cfba3011b3fe7"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "ba2b72dbe66097119156f943da2bbe621ada2c12"
+      "sha1": "781b9ec463ae9e5a4deca91080c03bba2e120ef5"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -42,7 +42,7 @@
     },
     {
       "path": "scripts/Inspect-Anco1TestTransfer.ps1",
-      "sha1": "3b79173e2fdf97c0fe92b906ac6f9f6673e03e1a"
+      "sha1": "168bac2e41b0ce2b0064b5e1e5aa3c810baf432b"
     },
     {
       "path": "scripts/Install-Agent.ps1",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/anco1-transfer.mjs",
-      "sha1": "79979445d3e2f20bb77d453070c17cbd8a047ff3"
+      "sha1": "7c8c8ee2501a1f7d237af2301d2433fe39eec4aa"
     },
     {
       "path": "src/browser-control-policy.mjs",
@@ -170,7 +170,7 @@
     },
     {
       "path": "tests/anco1-transfer.test.mjs",
-      "sha1": "b8560bc7f45a09b8f9e7a29e4712ae8dedc5f3c6"
+      "sha1": "37e5163f2e471ac3eb2fe71fa5206be14eb6e2ba"
     },
     {
       "path": "tests/bridge.test.mjs",
