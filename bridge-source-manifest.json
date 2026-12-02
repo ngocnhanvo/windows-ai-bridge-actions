@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "originRepo": "ngocnhanvo/windows-ai-bridge",
+  "originCommit": "997a6ab850357e7e79603d8f919614ce564a8449",
+  "note": "Audited publicly shareable Bridge source snapshot. No user config, control Issue data, or private Git history.",
+  "files": [
+    {
+      "path": "config/agent.example.json",
+      "sha1": "99397e69d331cc88763be6fdafc4ed4a333c39de"
+    },
+    {
+      "path": "extension/background.js",
+      "sha1": "29df473942cc35c2e7c70275abd943597c908165"
+    },
+    {
+      "path": "extension/manifest.json",
+      "sha1": "4edda0896311cd4198b735ecc665eba7ecc08b58"
+    },
+    {
+      "path": "extension/popup.html",
+      "sha1": "b76e7979d27d2d806f273edfe786e35b5ddcbffe"
+    },
+    {
+      "path": "extension/popup.js",
+      "sha1": "e386bfb7dc8c31eba7e2750816e296bd46f500c5"
+    },
+    {
+      "path": "package.json",
+      "sha1": "85764f836a7138ad0a91ec81a1dd9c8e238dd419"
+    },
+    {
+      "path": "scripts/Apply-SelfUpdate.ps1",
+      "sha1": "692b340a00d86c716481a30f580f49eb47920d73"
+    },
+    {
+      "path": "scripts/Excel-Bridge.ps1",
+      "sha1": "25dc4a66892b8cbaa2092077e00a910e08c049a3"
+    },
+    {
+      "path": "scripts/Get-ActiveWindow.ps1",
+      "sha1": "a35a457b586085226e205079d0a0d07d2272ade0"
+    },
+    {
+      "path": "scripts/Install-Agent.ps1",
+      "sha1": "9a082a599db251ec1cfb3ddc89a6840863989c25"
+    },
+    {
+      "path": "scripts/Manage-BlockedApp.ps1",
+      "sha1": "2cd224601b65495ee03e48143584ea1a2724fc48"
+    },
+    {
+      "path": "scripts/Open-ChromeExtensionsTab.ps1",
+      "sha1": "adf227afcd18fcef08e27433462833237cf05017"
+    },
+    {
+      "path": "scripts/Reload-ChromeExtension.ps1",
+      "sha1": "8c13b8e157ee9afb5888fef9bd5c82e640fccff5"
+    },
+    {
+      "path": "scripts/Resume-Agent.ps1",
+      "sha1": "52ace6e39c570e3dc5a3ba243de499768f343523"
+    },
+    {
+      "path": "scripts/Save-Token.ps1",
+      "sha1": "ef710bc8ee7d60a8acd763d7508915bc56a9a4eb"
+    },
+    {
+      "path": "scripts/Start-Agent.ps1",
+      "sha1": "34c7fdfdff816f1370a06b3a1772163866067e9d"
+    },
+    {
+      "path": "scripts/Stop-Agent.ps1",
+      "sha1": "b64f350d56ce7199501a9fd38a573ed1472e1457"
+    },
+    {
+      "path": "scripts/Update-Agent.ps1",
+      "sha1": "07fa8a44ef79b076c3057f4170fc5e9a4a73fff2"
+    },
+    {
+      "path": "src/active-tab-policy.mjs",
+      "sha1": "513da81c0a8f51af58c5bf4d39aeae3db647cda4"
+    },
+    {
+      "path": "src/active-tab-relay.mjs",
+      "sha1": "8e9ddb5814e97c5ecd0c25ca127ee96094150117"
+    },
+    {
+      "path": "src/agent.mjs",
+      "sha1": "ae513bb9140bac31f5e24cebfb41d1e18cd811bb"
+    },
+    {
+      "path": "src/browser-control-policy.mjs",
+      "sha1": "07f7f545a07b40292038e6817f30a697735a543a"
+    },
+    {
+      "path": "src/browser-site-policy.mjs",
+      "sha1": "4453fe7d66fccddb714fb47e35fcfdd4c5f92ed9"
+    },
+    {
+      "path": "src/browser.mjs",
+      "sha1": "531b7a0273edab2696e36ebbe714b9ff4e88b9b2"
+    },
+    {
+      "path": "src/check-install.mjs",
+      "sha1": "24323253a78fc39159ce6badf25a82dd5a1c7e52"
+    },
+    {
+      "path": "src/config.mjs",
+      "sha1": "2b57beb81c75243aedeccfc9a445b9d2818cda4e"
+    },
+    {
+      "path": "src/desktop-policy.mjs",
+      "sha1": "ef236c9e3090b5f79816aed057476ec68c0f12c1"
+    },
+    {
+      "path": "src/desktop.mjs",
+      "sha1": "91cd53255f6a492a38c8d8221ec3425315c40b9a"
+    },
+    {
+      "path": "src/engine.mjs",
+      "sha1": "f5000dc3389131703c29cba8be717854e4b40b7c"
+    },
+    {
+      "path": "src/extension-setup.mjs",
+      "sha1": "95b7c4432175b3197a44857a0d11f038306f9a88"
+    },
+    {
+      "path": "src/github.mjs",
+      "sha1": "713724d658afa11e30a0d9e374b7869a945d9583"
+    },
+    {
+      "path": "src/protocol.mjs",
+      "sha1": "b87e1bf6452c4e453c7358a9a825e1229ddea2a3"
+    },
+    {
+      "path": "src/public-tools.mjs",
+      "sha1": "e186b80f90d0d796d22765da001c1b407c3ca4da"
+    },
+    {
+      "path": "src/state.mjs",
+      "sha1": "1c3c9b009e10af7c48b241db2217abc91e3238c4"
+    },
+    {
+      "path": "src/ui-snapshot.mjs",
+      "sha1": "02c8a58668ec6da052d033381bafeb6b785e60f3"
+    },
+    {
+      "path": "src/update-status.mjs",
+      "sha1": "46696f99487d89707d02de952a2fb1f0342a8087"
+    },
+    {
+      "path": "src/windows-automation.mjs",
+      "sha1": "542e9c3bd12da36dcea746161d7c22a365b9a41e"
+    },
+    {
+      "path": "test/public-tools.test.mjs",
+      "sha1": "718d0b14703e3a6f541aeab4d5e013acc8e72b5e"
+    },
+    {
+      "path": "tests/active-tab.test.mjs",
+      "sha1": "2815449466bbc4129ef5925bbc1cbb1dac958724"
+    },
+    {
+      "path": "tests/bridge.test.mjs",
+      "sha1": "dbecefb96cb57a3394179442f11195ced8dc95cc"
+    },
+    {
+      "path": "tests/browser-controls.test.mjs",
+      "sha1": "005094c7fb45fe18cd2338c8d62a43124a81fb7a"
+    },
+    {
+      "path": "tests/browser-inspect.test.mjs",
+      "sha1": "118d09813ca128f5c05050903be8dbdfd4ae5757"
+    },
+    {
+      "path": "tests/browser-site-policy.test.mjs",
+      "sha1": "af53e64a8ca8d09c028cd556aed1e6cdd99fea69"
+    },
+    {
+      "path": "tests/desktop-active.test.mjs",
+      "sha1": "144c4db86239e935deca8d6b8837341a7b10b155"
+    },
+    {
+      "path": "tests/desktop-policy.test.mjs",
+      "sha1": "4bafd90dc89ebb57764e04771d0f674fd7f81fa5"
+    },
+    {
+      "path": "tests/extension-controls-dom.test.mjs",
+      "sha1": "5f72f214c117d21772381f61ca6b0da95d530d68"
+    },
+    {
+      "path": "tests/no-llm-api.test.mjs",
+      "sha1": "24458244393291e3d962bf557c756c1399151e97"
+    },
+    {
+      "path": "tests/self-update.test.mjs",
+      "sha1": "452feabc271efc8db01ebd35676316e2a52b1b33"
+    },
+    {
+      "path": "tests/windows-automation.test.mjs",
+      "sha1": "5bda6d66cdee837c51ec88c1d7db22f960df545b"
+    }
+  ]
+}

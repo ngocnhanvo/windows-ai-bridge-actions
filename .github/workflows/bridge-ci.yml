@@ -1,0 +1,91 @@
+name: Bridge source tests (Public)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'bridge/**'
+      - 'bridge-source-manifest.json'
+      - 'scripts/verify-bridge-source.mjs'
+      - '.github/workflows/bridge-ci.yml'
+  pull_request:
+    paths:
+      - 'bridge/**'
+      - 'bridge-source-manifest.json'
+      - 'scripts/verify-bridge-source.mjs'
+      - '.github/workflows/bridge-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bridge-public-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bridge-tests:
+    name: Bridge tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - name: Checkout PUBLIC snapshot only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify reviewed source Git blob parity
+        working-directory: .
+        run: node scripts/verify-bridge-source.mjs
+      - name: Node tests
+        run: npm test
+      - name: Verify Chrome extension JavaScript syntax
+        run: |
+          node --check extension/background.js
+          node --check extension/popup.js
+      - name: Parse Windows PowerShell scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem scripts/*.ps1 | ForEach-Object {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw "Invalid PowerShell: $($_.Name) $($errors[0])" }
+          }
+      - name: Smoke Windows desktop helpers (no interactive desktop)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $result = & powershell.exe -NoProfile -NonInteractive -File .\scripts\Get-ActiveWindow.ps1 | ConvertFrom-Json
+          if ($result.status -notin @('ok', 'no_window', 'unavailable')) { throw 'Foreground helper response invalid' }
+          $raw = & powershell.exe -NoProfile -NonInteractive -File .\scripts\Open-ChromeExtensionsTab.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Chrome helper failed' }
+          $chrome = $raw | ConvertFrom-Json
+          if ($chrome.status -notin @('ok','unavailable')) { throw 'Chrome helper response invalid' }
+      - name: Verify self-updater fails closed with PUBLIC origin
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item config/agent.example.json config/agent.local.json
+          try {
+            node src/check-install.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Local example config validation failed' }
+            $previous = (& git rev-parse HEAD).Trim()
+            & powershell.exe -NoProfile -NonInteractive -File .\scripts\Apply-SelfUpdate.ps1
+            $reportPath = Join-Path $env:LOCALAPPDATA 'WindowsAIBridge\pending-update-report.json'
+            $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+            if ($report.code -ne 'BLOCKED') { throw 'Unexpected updater acceptance on public runner' }
+            if ((& git rev-parse HEAD).Trim() -ne $previous) { throw 'Updater changed checkout unexpectedly' }
+          } finally {
+            Remove-Item config/agent.local.json -Force -ErrorAction SilentlyContinue
+          }
