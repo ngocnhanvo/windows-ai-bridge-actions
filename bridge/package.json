@@ -1,9 +1,9 @@
 {
   "name": "windows-ai-bridge",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": true,
   "type": "module",
-  "description": "Windows AI Bridge 0.6.4: pinned public tool install, bounded Chrome and jqGrid controls, no paid LLM APIs",
+  "description": "Windows AI Bridge 0.6.5: scoped AncoTrading print dialogs and verified public tool staging",
   "engines": {
     "node": ">=22"
   },

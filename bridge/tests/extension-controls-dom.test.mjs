@@ -8,7 +8,7 @@ import { TextEncoder } from 'node:util';
 const site='http://localhost/ancotrading/';
 const path='/ancotrading/Default-Security.aspx';
 
-async function fixture({ribbon=false}={}){
+async function fixture({ribbon=false,printControls=false}={}){
   const source=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
   const start=source.indexOf('async function operateControls(task) {');
   const end=source.indexOf('\nasync function readControlJob(job)',start);
@@ -64,6 +64,20 @@ async function fixture({ribbon=false}={}){
     module.click=()=>{module.clicked++;module.opened=true;};
     nodes.push(module);
   }
+  let printToolbar=null, printChoice=null;
+  if(printControls){
+    printToolbar=new FakeElement('td',{title:'Trích Xuất Dữ Liệu'});
+    printToolbar.matches=selector=>selector==='td.ui-pg-button[title="Trích Xuất Dữ Liệu"]';
+    printToolbar.closest=selector=>selector==='[id$="-pager"]'
+      ?{id:'grid_ds_ctxkNV-pager'}:null;
+    printChoice=new HTMLInputElement('rdoPrintType','radio');
+    printChoice.id='printHQ';
+    printChoice.attributes['aria-label']='In Tờ Khai Hải Quan';
+    printChoice.closest=selector=>selector===
+      '#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon'
+      ?{id:'dialog-print-pkli-ctxk'}:null;
+    nodes.push(printToolbar,printChoice);
+  }
   const document={
     baseURI:'http://localhost'+path,
     querySelectorAll:()=>nodes,
@@ -75,7 +89,7 @@ async function fixture({ribbon=false}={}){
     getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
     CSS:{escape:x=>x},URL,crypto:webcrypto,TextEncoder};
   const operate=runInNewContext(source.slice(start,end)+'\noperateControls',scope);
-  return {operate,link,field,save,nodes,module};
+  return {operate,link,field,save,nodes,module,printToolbar,printChoice};
 }
 
 test('extension enumerates controls, then clicks exact matching safe link',async()=>{
@@ -159,4 +173,28 @@ test('AncoTrading menu B never grants arbitrary inline onclick scripts',async()=
   const after=await f.operate({kind:'controls',targetSite:site});
   assert.equal(after.controls.length,3,'Arbitrary appended JavaScript is not a recognized module');
   assert.equal(f.module.opened,false);
+});
+
+test('AncoTrading scoped jqGrid print toolbar and print choice are click-safe',async()=>{
+  const f=await fixture({printControls:true});
+  const listed=await f.operate({kind:'controls',targetSite:site});
+  const toolbar=listed.controls.find(x=>x.kind==='printmenu');
+  const choice=listed.controls.find(x=>x.kind==='printchoice');
+  assert.ok(toolbar,'must expose explicitly allowlisted jqGrid print toolbar');
+  assert.ok(choice,'must expose print dialog radio but no other radio');
+  assert.match(toolbar.label,/Trích Xuất Dữ Liệu/);
+  const opened=await f.operate({kind:'click',targetSite:site,
+    controlId:toolbar.id,pageToken:listed.pageToken});
+  assert.equal(opened.code,'CONTROL_CLICKED');
+  assert.equal(f.printToolbar.clicked,1);
+  const picked=await f.operate({kind:'click',targetSite:site,
+    controlId:choice.id,pageToken:listed.pageToken});
+  assert.equal(picked.code,'CONTROL_CLICKED');
+  assert.equal(f.printChoice.clicked,1);
+  assert.equal(f.save.clicked,0,'not a general submit mechanism');
+  f.printToolbar.closest=()=>({id:'grid_ds_other-pager'});
+  const changed=await f.operate({kind:'controls',targetSite:site});
+  assert.equal(changed.controls.some(x=>x.kind==='printmenu'),false,
+    'must not expose unreviewed jqGrid print toolbar');
+  assert.equal(f.printToolbar.clicked,1);
 });

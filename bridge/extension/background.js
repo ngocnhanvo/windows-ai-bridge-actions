@@ -180,7 +180,23 @@ async function operateControls(task) {
       return target.origin+target.pathname;
     }catch{return null;}
   }
+  // AncoTrading only: jqGrid's print command is a legacy <td>, not a button.
+  // Restrict it to three reviewed read-only report dialogs.
+  function isPrintToolbar(el) {
+    if (!location.pathname.startsWith('/ancotrading/') ||
+        !el.matches?.('td.ui-pg-button[title="Trích Xuất Dữ Liệu"]')) return false;
+    const pager = el.closest?.('[id$="-pager"]');
+    return ['grid_ds_ctxkNV-pager','grid_ds_po-pager','grid_ds_hoadon-pager'].includes(pager?.id);
+  }
+  function isPrintChoice(el) {
+    return location.pathname.startsWith('/ancotrading/') &&
+      el instanceof HTMLInputElement && el.type === 'radio' &&
+      el.name === 'rdoPrintType' &&
+      !!el.closest?.('#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon');
+  }
   function label(el) {
+    if (isPrintToolbar(el)) return 'Trích Xuất Dữ Liệu ('+
+      el.closest('[id$="-pager"]').id.replace(/-pager$/,'')+')';
     // Grid probes reveal only grid IDs, row positions and counts; never row content.
     if(el.matches?.('input.cbox[type="checkbox"]')){
       const row=el.closest('tr.jqgrow');
@@ -236,6 +252,8 @@ async function operateControls(task) {
     return cs.visibility!=='hidden'&&cs.display!=='none'&&cs.opacity!=='0';
   }
   function kind(el){
+    if(isPrintToolbar(el))return 'printmenu';
+    if(isPrintChoice(el))return 'printchoice';
     if(el.matches?.('input.cbox[type="checkbox"]') &&
        el.closest('tr.jqgrow')?.closest('table.ui-jqgrid-btable'))return 'gridcheck';
     if(el.matches?.('table.ui-jqgrid-btable'))return 'gridinfo';
@@ -255,7 +273,7 @@ async function operateControls(task) {
     return null;
   }
   function collect() {
-    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick]'))
+    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
       .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
     // Reserve a few controls for live jqGrid structure and safe row selection,
     // while keeping the existing 2-stage ribbon and detail tabs accessible.
@@ -269,9 +287,18 @@ async function operateControls(task) {
     const gridChecks=tables.flatMap(table=>Array.from(table.querySelectorAll('tr.jqgrow input.cbox[type="checkbox"]'))
       .filter(visible).filter(el=>el.closest('tr.jqgrow')?.closest('table.ui-jqgrid-btable')===table)
       .map(el=>({el,kind:'gridcheck'}))).slice(0,3);
+    // Give the print dialog and its radio choices precedence over numerous
+    // jqGrid filter fields, without hiding the top-level ribbon navigation.
+    const featured=ordinary.filter(x =>
+      x.kind==='printmenu' || x.kind==='printchoice' ||
+      (x.kind==='button' && String(label(x.el)).trim()==='In' &&
+       !!x.el.closest?.('.ui-dialog')?.querySelector?.(
+         '#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon')));
+    const rest=ordinary.filter(x=>!featured.includes(x));
     const entries=grids.length ?
-      [...ordinary.slice(0,37),...grids,...gridRows,...gridChecks,...ordinary.slice(37)].slice(0,MAX) :
-      ordinary.slice(0,MAX);
+      [...rest.slice(0,24),...featured.slice(0,18),...rest.slice(24,37),...grids,
+       ...gridRows,...gridChecks,...rest.slice(37)].slice(0,MAX) :
+      [...rest.slice(0,24),...featured.slice(0,18),...rest.slice(24)].slice(0,MAX);
     return entries.map((x,i)=>{
         const el=x.el;
         const name=String(label(el)).replace(/\s+/g,' ').trim().slice(0,96);
@@ -314,6 +341,12 @@ async function operateControls(task) {
   const beforeUrl=safeUrl();
 
   if(task.kind==='click'){
+    if(chosen.kind==='printmenu' || chosen.kind==='printchoice'){
+      if(chosen.kind==='printmenu'?!isPrintToolbar(el):!isPrintChoice(el))
+        return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+      el.click();
+      return {status:'ok',code:'CONTROL_CLICKED',controlId:task.controlId,url:beforeUrl};
+    }
     if(chosen.kind==='gridcheck'){
       if(!el.matches('input.cbox[type="checkbox"]') ||
          !el.closest('tr.jqgrow')?.closest('table.ui-jqgrid-btable'))
