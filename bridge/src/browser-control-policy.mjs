@@ -7,6 +7,7 @@ const ERROR_CODES = new Set([
   'CONTROL_NOT_FOUND','PAGE_CHANGED','CONTROL_NOT_ACTIONABLE','SENSITIVE_FIELD',
   'ACTION_BLOCKED','VALUE_REJECTED','BROWSER_CONTROL_UNSUPPORTED',
   'GRID_STRUCTURE','GRID_CHANGED','GRID_COLUMN_BLOCKED','GRID_RANGE',
+  'TRANSFER_STATE','TRANSFER_GRID_MISMATCH','TRANSFER_QUANTITY','TRANSFER_DIALOG_MISMATCH','TEST_TRANSFER_GUARD_REQUIRED',
   ...['CODE','NAME'].flatMap(field=>['FILTER','ALIAS','CELL','HIDDEN','EDITOR','FORMAT'].map(reason=>'UNIT_'+field+'_'+reason))
 ]);
 const CONTROL_KINDS = new Set(['link','button','module','field','gridinfo','gridrow','gridcheck','gridpage','gridpager','gridfooter']);
@@ -130,6 +131,12 @@ export function sanitizeBrowserControlResult(raw, config, command) {
     return {status:'ok',result:{code:'UNIT_ROW_READ',browser:raw.browser,origin:url.origin,
       path,controlId:command.controlId,unit:{code:unit.code,name:unit.name},
       note:'Explicit read of one unit dictionary row only; no hidden fields or record ID'}};
+  }
+  if(['browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect'].includes(command.action)){
+    const expected=command.action.endsWith('.prepare')?'TRANSFER_PREPARED':'TRANSFER_SUBMIT_CLICKED';
+    if(command.site!=='http://localhost/anco1/'||url.origin!=='http://localhost'||url.pathname.toLowerCase()!=='/anco1/mainpage.aspx'||raw.code!==expected||raw.controlId!==command.controlId)
+      return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};
+    return {status:'ok',result:{code:expected,controlId:command.controlId,note:'UI action only; re-check the test database before proceeding'}};
   }
   const expected = command.action==='browser.click'?'CONTROL_CLICKED':'FIELD_FILLED';
   if(raw.code!==expected || raw.controlId!==command.controlId)

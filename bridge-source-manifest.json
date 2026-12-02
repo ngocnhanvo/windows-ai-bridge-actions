@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "254b3aa3f5a4b7cd61884e337c542008bcc24c32",
-  "note": "Audited publicly shareable Bridge source snapshot. No user config, control Issue data, or private Git history.",
+  "originCommit": "10abf3cb474a6dedc3a3667c998e6be2bcbb5bfc",
+  "note": "Audited publicly shareable Bridge source snapshot, including guarded Anco1 test-only transfer. No user config, issue records, or credentials.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "7931faab1652370364738b0575d58ad3a99ae040"
+      "sha1": "5d500456b9ae8726e720c2495543f6ec128dce90"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "e870ead3172eeb5eb04daeea73a0d219d237bea7"
+      "sha1": "6105e5e3ff368a938f48d0632df0b8e2186b15b4"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "86feebed5b3935ab38ae9cedfb4f775e45cb4c57"
+      "sha1": "d1b047472b81b19a511bf3532cdde122dcef9d79"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -39,6 +39,10 @@
     {
       "path": "scripts/Get-ActiveWindow.ps1",
       "sha1": "a35a457b586085226e205079d0a0d07d2272ade0"
+    },
+    {
+      "path": "scripts/Inspect-Anco1TestTransfer.ps1",
+      "sha1": "539f983712b5828cd660a15dc96b6a3a0d0d2d03"
     },
     {
       "path": "scripts/Install-Agent.ps1",
@@ -82,15 +86,19 @@
     },
     {
       "path": "src/active-tab-relay.mjs",
-      "sha1": "0568dc9a03f6e5c23d870b94af535543c8b87186"
+      "sha1": "1607f5881746142abb5d0a15b07bc0b84a88bcf3"
     },
     {
       "path": "src/agent.mjs",
       "sha1": "ae513bb9140bac31f5e24cebfb41d1e18cd811bb"
     },
     {
+      "path": "src/anco1-transfer.mjs",
+      "sha1": "698dc995bcdf3d784e137f14db9c2d339a989058"
+    },
+    {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "c7b8dd899324e2f72ed9993d8fa9f858ee4a3e2b"
+      "sha1": "88e0de08be44077ed447516cdc3657fe5b928e09"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -118,7 +126,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "d127a02d20c1fd27158cf9b5f3ce99979025b0b7"
+      "sha1": "a9fd86619bd5efecb13f816438e16da300d4f977"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -130,7 +138,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "f2cf2c5aa05ff420a5f6705c92529526ac27c726"
+      "sha1": "2648ca1f3c6e6c4b95f90fd72f944f92847c00d1"
     },
     {
       "path": "src/public-tools.mjs",
@@ -159,6 +167,10 @@
     {
       "path": "tests/active-tab.test.mjs",
       "sha1": "2815449466bbc4129ef5925bbc1cbb1dac958724"
+    },
+    {
+      "path": "tests/anco1-transfer.test.mjs",
+      "sha1": "b8560bc7f45a09b8f9e7a29e4712ae8dedc5f3c6"
     },
     {
       "path": "tests/bridge.test.mjs",

@@ -15,7 +15,7 @@ function headers(authorized = true) {
     'X-WAB-Client':'v1',
     'X-WAB-Browser':chromeOrEdge,
     'X-WAB-Session':sessionId,
-    'X-WAB-Features':'target-site-v1,controls-v1',
+    'X-WAB-Features':'target-site-v1,controls-v1,anco1-transfer-v1',
     ...(authorized && token ? {'X-WAB-Token':token} : {})
   };
 }
@@ -296,7 +296,7 @@ async function operateControls(task) {
     if(!confirm&&!effect)return null;
     const grid=document.querySelector(confirm?'#gridMD_00_PVCNoiBo_PDN':'#gridMD_00_PVCNoiBo');
     if(!grid?.matches?.('table.ui-jqgrid-btable')||!visible(grid))return null;
-    return {wrapper,body,name:confirm?'Xác nhận phiếu vận chuyển':'Hiệu lực phiếu vận chuyển'};
+    return {wrapper,body,confirm,effect,name:confirm?'Xác nhận phiếu vận chuyển':'Hiệu lực phiếu vận chuyển'};
   }
   function ancoTransferButton(el,dialog=ancoTransferDialog()){
     if(!dialog||!(el instanceof HTMLButtonElement)||!visible(el)||
@@ -597,7 +597,7 @@ async function operateControls(task) {
     status:'ok',url:safeUrl(),pageToken,
     controls:controls.map(({id,kind,label})=>({id,kind,label}))
   };
-  if(!['click','fill','unit.read','grid.schema','grid.read'].includes(task.kind) || task.pageToken!==pageToken)
+  if(!['click','fill','unit.read','grid.schema','grid.read','anco1.transfer.confirm','anco1.transfer.prepare','anco1.transfer.effect'].includes(task.kind) || task.pageToken!==pageToken)
     return {status:'unavailable',code:'PAGE_CHANGED',url:safeUrl()};
 
   // After the asynchronous digest, verify every descriptor still matches the
@@ -612,6 +612,95 @@ async function operateControls(task) {
   const el=chosen.el;
   if(!visible(el))return {status:'unavailable',code:'CONTROL_NOT_ACTIONABLE',url:safeUrl()};
   const beforeUrl=safeUrl();
+
+  if(['anco1.transfer.confirm','anco1.transfer.prepare','anco1.transfer.effect'].includes(task.kind)){
+    const reject=code=>({status:'unavailable',code,url:beforeUrl});
+    const g=task.transferGuard;
+    const stage=task.kind.split('.').at(-1);
+    const idOK=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
+    if(!anco1Scope()||!/^PVC\/\d{5}\/\d{2}$/.test(task.documentNumber||'')||
+       !g||!idOK(g.masterId)||g.state!==(stage==='confirm'?'SOANTHAO':'DANHAN')||
+       !Array.isArray(g.rows)||g.rows.length<1||g.rows.length>1000||
+       g.rows.some(r=>!idOK(r.id)||!Number.isFinite(r.requested)||r.requested<0||!Number.isFinite(r.actual)||r.actual<0)||
+       new Set(g.rows.map(r=>r.id)).size!==g.rows.length||!g.rows.some(r=>r.requested>=1))
+      return reject('TEST_TRANSFER_GUARD_REQUIRED');
+    const masterId=stage==='confirm'?'gridMD_00_PVCNoiBo_PDN':'gridMD_00_PVCNoiBo';
+    const master=document.querySelector('#'+masterId);
+    const selected=Array.from(master?.querySelectorAll('tr.jqgrow.ui-state-highlight,tr.jqgrow[aria-selected="true"]')||[]);
+    function cell(row,grid,key){
+      const cells=Array.from(row.querySelectorAll('td[aria-describedby="'+grid+'_'+key+'"]'));
+      return cells.length===1&&visible(cells[0])&&cells[0].closest('tr.jqgrow')===row?cells[0]:null;
+    }
+    if(!master?.matches('table.ui-jqgrid-btable')||!visible(master)||
+       selected.length!==1||selected[0].id!==g.masterId||!visible(selected[0])||
+       String(cell(selected[0],masterId,'sochungtu')?.innerText||'').trim()!==task.documentNumber||
+       String(cell(selected[0],masterId,'tukho')?.innerText||'').trim()!=='KHO TP THEO LSX'||
+       String(cell(selected[0],masterId,'denkho')?.innerText||'').trim()!=='KHO TP THEO PO')
+      return reject('TRANSFER_GRID_MISMATCH');
+    function validButton(dialog){
+      return !!(dialog&&ancoTransferButton(el,dialog)&&el.id==='btn-ok'&&!el.disabled&&
+        el.getAttribute('aria-disabled')!=='true'&&!el.classList?.contains('ui-state-disabled')&&
+        !Array.from(dialog.body.querySelectorAll?.('.nhan_loading')||[]).some(visible));
+    }
+    if(stage==='confirm'){
+      const dialog=ancoTransferDialog();
+      if(!dialog?.confirm||!validButton(dialog))return reject('TRANSFER_DIALOG_MISMATCH');
+      el.click();
+      return {status:'ok',code:'TRANSFER_SUBMIT_CLICKED',controlId:task.controlId,url:beforeUrl};
+    }
+    if(g.rows.some(r=>r.actual!==0))return reject('TRANSFER_STATE');
+    const detailId='gridMD_01_CacDongVanChuyen';
+    const detail=document.querySelector('#'+detailId);
+    const rows=Array.from(detail?.querySelectorAll('tr.jqgrow')||[]);
+    const lookup=new Map(g.rows.map(r=>[r.id,r]));
+    if(!detail?.matches('table.ui-jqgrid-btable')||!visible(detail)||
+       rows.length!==g.rows.length||new Set(rows.map(r=>r.id)).size!==rows.length||
+       rows.some(r=>!lookup.has(r.id)||!visible(r)||r.closest('table.ui-jqgrid-btable')!==detail))
+      return reject('TRANSFER_GRID_MISMATCH');
+    function numeric(value){
+      const s=String(value).trim();
+      if(s==='')return 0;
+      if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(s))return NaN;
+      return Number(s.replace(/,/g,''));
+    }
+    const editors=rows.map(row=>{
+      const c=cell(row,detailId,'soluong_dichchuyen');
+      const inputs=Array.from(c?.querySelectorAll('input')||[]);
+      const input=inputs[0];
+      return inputs.length===1&&input instanceof HTMLInputElement&&['text','number'].includes(input.type)&&
+        input.id===row.id+'_soluong_dichchuyen'&&!input.disabled&&!input.readOnly&&visible(input)
+        ?{input,row,requested:lookup.get(row.id).requested}:null;
+    });
+    if(editors.some(x=>!x))return reject('TRANSFER_GRID_MISMATCH');
+    function validAmounts(){
+      const values=editors.map(x=>numeric(x.input.value));
+      return values.every((n,i)=>Number.isFinite(n)&&(n===0||n===1)&&n<=editors[i].requested)&&
+        values.reduce((a,b)=>a+b,0)===1;
+    }
+    if(stage==='prepare'){
+      if(ancoTransferDialog()||chosen.kind!=='gridinfo'||el!==detail)return reject('TRANSFER_DIALOG_MISMATCH');
+      // Choose one eligible detail, exactly one unit in total. Do not overwrite
+      // user-entered quantities: require a fresh all-zero (or already prepared) grid.
+      if(validAmounts())return {status:'ok',code:'TRANSFER_PREPARED',controlId:task.controlId,url:beforeUrl};
+      if(editors.some(x=>numeric(x.input.value)!==0))return reject('TRANSFER_QUANTITY');
+      const target=editors.find(x=>x.requested>=1);
+      if(!target)return reject('TRANSFER_QUANTITY');
+      const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set;
+      if(!setter)return reject('TRANSFER_QUANTITY');
+      setter.call(target.input,'1');
+      for(const type of ['input','change','focusout'])target.input.dispatchEvent(new Event(type,{bubbles:true}));
+      if(!validAmounts())return reject('TRANSFER_QUANTITY');
+      return {status:'ok',code:'TRANSFER_PREPARED',controlId:task.controlId,url:beforeUrl};
+    }
+    const dialog=ancoTransferDialog();
+    if(!dialog?.effect||!validButton(dialog)||
+       !String(dialog.body.querySelector('#txtNgayChuyen')?.value||'').trim()||
+       dialog.body.querySelector('#chkHL0')?.checked!==false)
+      return reject('TRANSFER_DIALOG_MISMATCH');
+    if(!validAmounts())return reject('TRANSFER_QUANTITY');
+    el.click();
+    return {status:'ok',code:'TRANSFER_SUBMIT_CLICKED',controlId:task.controlId,url:beforeUrl};
+  }
 
   if(task.kind==='grid.schema'||task.kind==='grid.read'){
     const reject=code=>({status:'unavailable',code,url:beforeUrl});
@@ -844,7 +933,8 @@ async function readControlJob(job) {
       target:{tabId:tab.id},world:'ISOLATED',func:operateControls,
       args:[{kind:job.kind,targetSite:job.targetSite,
         controlId:job.controlId,pageToken:job.pageToken,value:job.value,
-        gridToken:job.gridToken,columns:job.columns,rowMode:job.rowMode,rowStart:job.rowStart,rowCount:job.rowCount}]
+        gridToken:job.gridToken,columns:job.columns,rowMode:job.rowMode,rowStart:job.rowStart,rowCount:job.rowCount,
+        transferGuard:job.transferGuard,documentNumber:job.documentNumber}]
     });
     const data=result?.[0]?.result;
     if(!data || data.url!==before.origin+before.pathname)

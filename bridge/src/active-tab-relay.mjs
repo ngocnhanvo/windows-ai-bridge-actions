@@ -27,6 +27,7 @@ export class ActiveTabRelay {
     this.lastPoll = 0;
     this.lastTargetPoll = 0;
     this.lastControlPoll = 0;
+    this.lastTransferPoll = 0;
     this.connectAttempts = 0;
     this.rejectedRequests = 0;
     this.lastRejection = null;
@@ -121,6 +122,7 @@ export class ActiveTabRelay {
       const features=String(req.headers['x-wab-features']??'').split(',');
       if(features.includes('target-site-v1'))this.lastTargetPoll=this.now();
       if(features.includes('controls-v1'))this.lastControlPoll=this.now();
+      if(features.includes('anco1-transfer-v1'))this.lastTransferPoll=this.now();
       if (this.config.desktop.deniedProcesses.includes(browser)) {
         this.reply(res,200,{job:null,extensionVersion:this.expectedExtensionVersion});return;
       }
@@ -130,6 +132,8 @@ export class ActiveTabRelay {
       }
       for(const [id,job] of this.pending) {
         if(job.clientId && job.clientId!==clientId && job.lease > this.now()) continue;
+        // Never replay a business-side effect after an uncertain delivery.
+        if(job.transferGuard && (job.clientId || !features.includes('anco1-transfer-v1')))continue;
         job.clientId=clientId;
         job.browser=browser;
         job.lease=this.now()+LEASE_MS;
@@ -139,7 +143,8 @@ export class ActiveTabRelay {
           ...(job.kind && job.kind!=='snapshot'?{kind:job.kind,controlId:job.command.controlId,
             pageToken:job.command.pageToken,value:job.command.value,
             gridToken:job.command.gridToken,columns:job.command.columns,rowMode:job.command.rowMode,
-            rowStart:job.command.rowStart,rowCount:job.command.rowCount}: {})
+            rowStart:job.command.rowStart,rowCount:job.command.rowCount,
+            ...(job.transferGuard?{transferGuard:job.transferGuard,documentNumber:job.command.documentNumber}: {})}: {})
         },extensionVersion:this.expectedExtensionVersion});
         return;
       }
@@ -190,8 +195,11 @@ export class ActiveTabRelay {
     }};
   }
 
-  requestControl(command) {
-    if(!['browser.controls','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command?.action) ||
+  requestControl(command,transferGuard=null) {
+    const transfer=['browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect'].includes(command?.action);
+    if(transfer&&(!transferGuard||!this.lastTransferPoll||this.now()-this.lastTransferPoll>80000))
+      return Promise.resolve({status:'denied',result:{code:'TEST_TRANSFER_GUARD_REQUIRED'}});
+    if(!transfer&&!['browser.controls','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'] .includes(command?.action) ||
        typeof command?.site!=='string')
       return Promise.resolve({status:'denied',result:{code:'INVALID_CONTROL_REQUEST'}});
     if(!this.server)return Promise.resolve({status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}});
@@ -201,10 +209,10 @@ export class ActiveTabRelay {
       return Promise.resolve({status:'unavailable',result:{code:'BROWSER_EXTENSION_OFFLINE'}});
     if(this.pending.size>=1)
       return Promise.resolve({status:'denied',result:{code:'BROWSER_JOB_BUSY'}});
-    return this.enqueue(command.site,command.action.slice('browser.'.length),command);
+    return this.enqueue(command.site,command.action.slice('browser.'.length),command,transferGuard);
   }
 
-  enqueue(targetSite,kind='snapshot',command=null) {
+  enqueue(targetSite,kind='snapshot',command=null,transferGuard=null) {
     const id=randomBytes(16).toString('hex');
     return new Promise(resolve=>{
       const timeout=setTimeout(()=>{
@@ -212,7 +220,7 @@ export class ActiveTabRelay {
         resolve({status:'unavailable',result:{code:'BROWSER_EXTENSION_TIMEOUT'}});
       },EXPIRY_MS);
       timeout.unref?.();
-      this.pending.set(id,{resolve,timeout,clientId:null,lease:0,browser:null,targetSite,kind,command});
+      this.pending.set(id,{resolve,timeout,clientId:null,lease:0,browser:null,targetSite,kind,command,transferGuard});
     });
   }
 
