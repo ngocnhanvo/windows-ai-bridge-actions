@@ -103,7 +103,7 @@ async function fixture({ribbon=false,printControls=false,anco1=false}={}){
     getComputedStyle:el=>({display:'block',visibility:'visible',opacity:el.opacity||'1'}),
     CSS:{escape:x=>x},URL,crypto:webcrypto,TextEncoder};
   const operate=runInNewContext(source.slice(start,end)+'\noperateControls',scope);
-  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf,FakeElement,HTMLInputElement};
+  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf,FakeElement,HTMLInputElement,document};
 }
 
 test('extension enumerates controls, then clicks exact matching safe link',async()=>{
@@ -533,39 +533,94 @@ test('generic Anco1 grid reader discovers novel schema, reads range and selected
   assert.ok(['PAGE_CHANGED','GRID_CHANGED'].includes(changed.code));
 });
 
-test('Anco1 discovers generic case footer and blocks unreviewed execution',async()=>{
-  const f=await fixture({anco1:true});
-  const targetSite='http://localhost/anco1/';
-  const container=new f.FakeElement('div');
+function footerGrid(f, gridId, level){
+  const e=(tag,id)=>new f.FakeElement(tag,{id});
+  const region=e('div','div_getdt_'+level);
+  const box=e('div','gbox_'+gridId);
+  const grid=e('table',gridId);
+  const pager=e('div','pager'+gridId);
+  const left=e('td','pager'+gridId+'_left');
+  const container=e('div','');
+  const row=e('tr','selected');
+  const loading=e('div','load_'+gridId);
+  loading.getBoundingClientRect=()=>({width:0,height:0});
+  grid.matches=s=>s==='table.ui-jqgrid-btable';
+  let selected=[row];
+  grid.querySelectorAll=s=>s==='tr.jqgrow.ui-state-highlight,tr.jqgrow[aria-selected="true"]'?selected:[];
+  grid.closest=s=>s==='.ui-jqgrid'?box:s==='#div_getdt_0,#div_getdt_1,#div_getdt_2'?region:null;
+  row.closest=s=>s==='table.ui-jqgrid-btable'?grid:null;
+  box.querySelector=s=>s==='#'+grid.id?grid:s==='#'+pager.id?pager:s==='#'+loading.id?loading:null;
+  pager.querySelector=s=>s==='#'+left.id?left:null;
   const make=(id,title,handler,disabled=false)=>{
-    const el=new f.FakeElement('span',{id,title,onclick:handler});
+    const el=e('span',id);
+    Object.assign(el.attributes,{title,onclick:handler});
     el.matches=s=>s==='span.img_btnmacdinh[onclick][title],img.img_btnmacdinh[onclick][title]';
-    el.closest=s=>s==='.div-left-mouse'?container:null;
+    el.closest=s=>({
+      '.div-left-mouse':container,'td[id^="pager"][id$="_left"]':left,
+      'div.ui-jqgrid-pager':pager,'.ui-jqgrid':box,
+      '#div_getdt_0,#div_getdt_1,#div_getdt_2':region
+    }[s]||null);
     el.classList={contains:k=>disabled&&k==='case_disable'};
     return el;
   };
-  const refresh=make('img_btnrefresh','Làm mới dữ liệu','click_refresh(tengrid0)');
-  const custom=make('img_btnCA_UNKNOWN','Nghiệp vụ mới',"CA_UNKNOWN(tengrid0,null,'CA_UNKNOWN',Form_infor0,Model_infor0,load_stt0)");
-  const injected=make('img_btnrefresh','Làm mới dữ liệu','click_refresh(tengrid0);steal()');
-  const disabled=make('img_btnCA_OTHER','Hiệu lực',"CA_OTHER(tengrid0,null,'CA_OTHER',Form_infor0,Model_infor0,load_stt0)",true);
-  f.nodes.push(refresh,custom,injected,disabled);
-  const list=await f.operate({kind:'controls',targetSite});
-  const footers=list.controls.filter(x=>x.kind==='gridfooter');
-  assert.equal(footers.length,4);
-  assert.match(footers[0].label,/\[open\]$/);
-  assert.match(footers[1].label,/\[review required\]$/);
-  assert.match(footers[3].label,/\[disabled\]$/);
+  return {make,region,box,grid,pager,left,loading,row,select:rows=>{selected=rows;}};
+}
+
+test('Anco1 footer clone uses img_btn2 and verifies exact pager, level and reviewed dialog',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  let dialogs=[];
+  const query=f.document.querySelectorAll;
+  f.document.querySelectorAll=s=>s==='.ui-dialog'?dialogs:query(s);
+  const master=footerGrid(f,'gridMD_00_PVCNoiBo_PDN',0);
+  const detail=footerGrid(f,'gridMD_01_CacDongVanChuyen_PDN',1);
+  const confirm="CA01XacNhanVCNB_MD00PVCNoiBoPDN(tengrid0,null,'CA01XacNhanVCNB_MD00PVCNoiBoPDN',Form_infor0,Model_infor0,load_stt0)";
+  const refresh=master.make('img_btn2refresh','Làm mới dữ liệu','click_refresh(tengrid0)');
+  const ok=master.make('img_btn2CA01XacNhanVCNB_MD00PVCNoiBoPDN','Xác Nhận Phiếu Vận Chuyển',confirm);
+  const detailRefresh=detail.make('img_btn2refresh','Làm mới dữ liệu','click_refresh(tengrid1)');
+  const custom=master.make('img_btn2CA_UNKNOWN','Nghiệp vụ mới',"CA_UNKNOWN(tengrid0,null,'CA_UNKNOWN',Form_infor0,Model_infor0,load_stt0)");
+  const injected=master.make('img_btn2refresh','Làm mới dữ liệu','click_refresh(tengrid0);steal()');
+  const disabled=master.make('img_btn2refresh','Làm mới dữ liệu','click_refresh(tengrid0)',true);
+  const old=master.make('img_btnrefresh','Làm mới dữ liệu','click_refresh(tengrid0)');
+  const wrongLevel=detail.make('img_btn2refresh','Làm mới dữ liệu','click_refresh(tengrid0)');
+  const wrongGrid=detail.make('img_btn2CA01XacNhanVCNB_MD00PVCNoiBoPDN','Xác Nhận Phiếu Vận Chuyển',confirm);
+  const unbound=master.make('img_btn2refresh','Làm mới dữ liệu','click_refresh(tengrid0)');
+  const originalClosest=unbound.closest;
+  unbound.closest=s=>s==='td[id^="pager"][id$="_left"]'?null:originalClosest(s);
+  f.nodes.push(refresh,ok,detailRefresh,custom,injected,disabled,old,wrongLevel,wrongGrid,unbound);
+  const listing=await f.operate({kind:'controls',targetSite});
+  const footers=listing.controls.filter(x=>x.kind==='gridfooter');
+  assert.equal(footers.length,10);
+  assert.match(footers[0].label,/\[Master\] \[open\]$/);
+  assert.match(footers[1].label,/\[Master\] \[open\]$/);
+  assert.match(footers[2].label,/\[Detail 1\] \[open\]$/);
+  assert.match(footers[5].label,/\[disabled\]$/);
   for(let i=0;i<footers.length;i++){
-    const result=await f.operate({kind:'click',targetSite,pageToken:list.pageToken,controlId:footers[i].id});
-    assert.equal(result.code,i===0?'CONTROL_CLICKED':'ACTION_BLOCKED');
+    const result=await f.operate({kind:'click',targetSite,pageToken:listing.pageToken,controlId:footers[i].id});
+    assert.equal(result.code,i<3?'CONTROL_CLICKED':'ACTION_BLOCKED');
   }
-  assert.equal(refresh.clicked,1);
-  assert.equal(custom.clicked+injected.clicked+disabled.clicked,0);
+  assert.equal(refresh.clicked+ok.clicked+detailRefresh.clicked,3);
+  assert.equal(custom.clicked+injected.clicked+disabled.clicked+old.clicked+wrongLevel.clicked+wrongGrid.clicked+unbound.clicked,0);
+  const check=async(label)=>{
+    const list=await f.operate({kind:'controls',targetSite});
+    const target=list.controls.filter(x=>x.kind==='gridfooter').find(x=>x.label.startsWith(label));
+    assert.match(target.label,/\[review required\]$/);
+    assert.equal((await f.operate({kind:'click',targetSite,pageToken:list.pageToken,controlId:target.id})).code,'ACTION_BLOCKED');
+  };
+  master.select([]);
+  await check('Xác Nhận Phiếu Vận Chuyển');
+  master.select([master.row]);
+  dialogs=[new f.FakeElement('div')];
+  await check('Xác Nhận Phiếu Vận Chuyển');
+  dialogs=[];
+  master.loading.getBoundingClientRect=()=>({width:120,height:25});
+  await check('Làm mới dữ liệu');
+  master.loading.getBoundingClientRect=()=>({width:0,height:0});
+  const fresh=await f.operate({kind:'controls',targetSite});
   refresh.attributes.onclick='click_refresh(tengrid0);other()';
-  const stale=await f.operate({kind:'click',targetSite,pageToken:list.pageToken,controlId:footers[0].id});
+  const stale=await f.operate({kind:'click',targetSite,pageToken:fresh.pageToken,controlId:fresh.controls.find(x=>x.kind==='gridfooter').id});
   assert.equal(stale.code,'PAGE_CHANGED');
 });
-
 
 test('footer diagnostics are fixed enums only and do not grant execution',async()=>{
   const f=await fixture({anco1:true});

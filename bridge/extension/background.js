@@ -293,24 +293,38 @@ async function operateControls(task) {
        !!el.closest('.case_disable,.case_hidden,.ui-state-disabled,[aria-disabled="true"]');
     const args=/^([A-Za-z_][A-Za-z0-9_]*)\(\s*tengrid([012])\s*,\s*(null|id_parent[012])\s*,\s*'([A-Za-z0-9_]{1,100})'\s*,\s*Form_infor([012])\s*,\s*Model_infor([012])\s*,\s*load_stt([012])\s*\)\s*;?$/.exec(handler);
     const refresh=/^click_refresh\(\s*tengrid([012])\s*\)\s*;?$/.exec(handler);
+    // AdminFunc01.js clones toolbar icons to pager{grid}_left by changing
+    // id="img_btn..." to id="img_btn2...". Bind the cloned icon to its exact
+    // pager, grid box and capmodule layout; never trust a title or ID alone.
+    const left=el.closest('td[id^="pager"][id$="_left"]');
+    const pager=el.closest('div.ui-jqgrid-pager');
+    const box=el.closest('.ui-jqgrid');
+    const region=el.closest('#div_getdt_0,#div_getdt_1,#div_getdt_2');
+    const gridId=String(pager?.id||'').replace(/^pager/,'');
+    const level=/^div_getdt_([012])$/.exec(region?.id||'')?.[1];
+    const grid=/^gridMD_[A-Za-z0-9_]{1,100}$/.test(gridId)?box?.querySelector?.('#'+gridId):null;
+    const loading=grid?box.querySelector?.('#load_'+gridId):null;
+    const bound=!!(left&&pager&&box&&region&&level!==undefined&&grid&&
+      left.id==='pager'+gridId+'_left'&&pager.id==='pager'+gridId&&box.id==='gbox_'+gridId&&
+      pager.querySelector?.('#'+left.id)===left&&box.querySelector?.('#'+pager.id)===pager&&
+      grid.matches('table.ui-jqgrid-btable')&&grid.closest('.ui-jqgrid')===box&&
+      grid.closest('#div_getdt_0,#div_getdt_1,#div_getdt_2')===region&&
+      visible(left)&&visible(pager)&&visible(grid)&&(!loading||!visible(loading)));
+    const dialogOpen=Array.from(document.querySelectorAll('.ui-dialog')).some(visible);
     let allowed=false;
-    if(args && args[2]===args[5]&&args[2]===args[6]&&args[2]===args[7]&&
-       (args[3]==='null'||args[3]==='id_parent'+args[2])&&id==='img_btn'+args[4]){
+    if(bound&&!dialogOpen&&args&&args[2]===level&&args[2]===args[5]&&
+       args[2]===args[6]&&args[2]===args[7]&&
+       (args[3]==='null'||args[3]==='id_parent'+args[2])&&id==='img_btn2'+args[4]){
       const reviewed={
         CA01XacNhanVCNB_MD00PVCNoiBoPDN:'gridMD_00_PVCNoiBo_PDN',
         CA_01_XuLyVanChuyen:'gridMD_00_PVCNoiBo'
       };
-      const gridId=reviewed[args[1]];
-      if(gridId&&args[2]==='0'){
-        const grid=document.querySelector('#'+gridId);
-        const picked=grid?.querySelectorAll('tr.jqgrow.ui-state-highlight,tr.jqgrow[aria-selected="true"]');
-        allowed=!!(grid?.matches('table.ui-jqgrid-btable')&&visible(grid)&&
-          picked?.length===1&&visible(picked[0])&&picked[0].closest('table.ui-jqgrid-btable')===grid&&
-          !Array.from(document.querySelectorAll('.ui-dialog')).some(visible));
+      if(reviewed[args[1]]===gridId&&level==='0'){
+        const picked=grid.querySelectorAll('tr.jqgrow.ui-state-highlight,tr.jqgrow[aria-selected="true"]');
+        allowed=!!(picked.length===1&&visible(picked[0])&&picked[0].closest('table.ui-jqgrid-btable')===grid);
       }
     }
-    if(refresh&&id==='img_btnrefresh')allowed=true;
-
+    if(bound&&!dialogOpen&&refresh&&refresh[1]===level&&id==='img_btn2refresh')allowed=true;
     // Fixed-enum diagnostics for the reviewed footer labels only. No raw
     // onclick, arbitrary function names, cell values or IDs leave the tab.
     let diagnostic='';
@@ -336,12 +350,12 @@ async function operateControls(task) {
       const scope=el.closest('.ui-jqgrid')?'B':el.closest('.ui-jqgrid-pager')?'P':'X';
       diagnostic=kind+':'+(pieces.length>6?'many':pieces.map(tag).join('-')||'X')+':'+ik+':'+scope;
     }
-    return {title,handler,id,disabled:!!disabled,allowed:!!allowed,diagnostic};
+    return {title,handler,id,disabled:!!disabled,allowed:!!allowed,diagnostic,gridId:bound?gridId:null,level:bound?level:null};
   }
 
   function label(el) {
     const footer=ancoFooter(el);
-    if(footer)return footer.title+(footer.disabled?' [disabled]':footer.allowed?' [open]':(footer.diagnostic?' ['+footer.diagnostic+']':'')+' [review required]');
+    if(footer)return footer.title+(footer.level!==null?' ['+(footer.level==='0'?'Master':'Detail '+footer.level)+']':'')+(footer.disabled?' [disabled]':footer.allowed?' [open]':(footer.diagnostic?' ['+footer.diagnostic+']':'')+' [review required]');
     const page=pagerState(el);
     if(page)return page.gridId+' page '+page.page+'/'+page.total;
     const step=pagerButton(el);
