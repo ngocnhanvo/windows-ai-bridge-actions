@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "d8ebc104b6762cf71f1666a1081a8ffa46e78d86",
+  "originCommit": "6b53bcca53a1ed602ca7ca7900db8bfecb798e1d",
   "note": "Audited publicly shareable Bridge source snapshot. No user config, control Issue data, or private Git history.",
   "files": [
     {
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "919e186746e124e6a79eb47054f3b25c8c9cae3e"
+      "sha1": "66aa52a8cd5a349b5a65dd1371382d86bbf9f7cf"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "d9dd1a0bf087fffad969bed8168f7286da01a052"
+      "sha1": "b73cba33c67a7cf766c4a3257cb21e24dc623d65"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "962dac5e9eeca52ed13285aff881d8eac295f255"
+      "sha1": "e64063fd89c0ecbe1ba36ff2204c51ce4d307ed1"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -186,7 +186,7 @@
     },
     {
       "path": "tests/extension-controls-dom.test.mjs",
-      "sha1": "85f538617c14fd86ee23547d16cf9a3a493fada6"
+      "sha1": "aa22a6cc87a111026c5b844f01c05773170e4002"
     },
     {
       "path": "tests/no-llm-api.test.mjs",

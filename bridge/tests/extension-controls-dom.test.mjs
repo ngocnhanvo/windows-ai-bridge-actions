@@ -321,3 +321,40 @@ test('Anco1 transparent jqGrid checkbox is recognized only in its visible real g
   assert.equal(a.controls.some(x=>x.kind==='gridcheck'),false);
   assert.equal(check.clicked,1);
 });
+
+test('Anco1 reserves nonduplicate row and checkbox controls across master and detail grids',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  function makeGrid(id,count,top){
+    const table=new f.FakeElement('table',{id});
+    table.getBoundingClientRect=()=>({width:120,height:25,top});
+    const rows=[], checks=[];
+    table.matches=s=>s==='table.ui-jqgrid-btable';
+    table.querySelectorAll=s=>s==='tr.jqgrow'?rows:s==='tr.jqgrow input.cbox[type="checkbox"]'?checks:[];
+    table.closest=()=>null;
+    for(let i=0;i<count;i++){
+      const row=new f.FakeElement('tr',{id:'test_'+i});
+      const cell=new f.FakeElement('td');
+      const check=new f.HTMLInputElement('test','checkbox');
+      check.id='jqg_'+id+'_'+row.id;check.opacity='0';check.checked=false;
+      row.matches=s=>s==='tr.jqgrow';
+      row.closest=s=>s==='table.ui-jqgrid-btable'?table:null;
+      row.querySelector=s=>s==='input.cbox:checked'&&check.checked?check:null;
+      row.classList={contains:()=>false};
+      check.matches=s=>s==='input.cbox[type="checkbox"]';
+      check.closest=s=>s==='tr.jqgrow'?row:s==='td'?cell:null;
+      rows.push(row);checks.push(check);f.nodes.push(row,check,cell);
+    }
+    f.nodes.push(table);
+  }
+  makeGrid('gridMD_00_MASTER',12,10);
+  makeGrid('gridMD_01_DETAIL',4,100);
+  const a=await f.operate({kind:'controls',targetSite});
+  const checks=a.controls.filter(x=>x.kind==='gridcheck');
+  assert.equal(checks.length,6);
+  assert.equal(new Set(checks.map(x=>x.label)).size,6);
+  assert.ok(checks.some(x=>x.label.includes('gridMD_00_MASTER checkbox row 2')));
+  assert.ok(checks.some(x=>x.label.includes('gridMD_01_DETAIL checkbox row 2')));
+  assert.ok(a.controls.some(x=>x.kind==='gridrow'&&x.label.includes('gridMD_01_DETAIL row 2')));
+  assert.ok(a.controls.length<=50);
+});

@@ -1,9 +1,9 @@
 {
   "name": "windows-ai-bridge",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "private": true,
   "type": "module",
-  "description": "Windows AI Bridge 0.6.10: scoped Anco1 custom jqGrid selection",
+  "description": "Windows AI Bridge 0.6.11: balanced Anco1 master/detail control snapshots",
   "engines": {
     "node": ">=22"
   },

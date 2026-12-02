@@ -339,11 +339,29 @@ async function operateControls(task) {
         typeof el.querySelectorAll==='function' && visible(el))
       .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);
     const grids=tables.slice(0,3).map(el=>({el,kind:'gridinfo'}));
-    const gridRows=tables.flatMap(table=>Array.from(table.querySelectorAll('tr.jqgrow'))
-      .filter(visible).map(el=>({el,kind:'gridrow'}))).slice(0,5);
-    const gridChecks=tables.flatMap(table=>Array.from(table.querySelectorAll('tr.jqgrow input.cbox[type="checkbox"]'))
+    const localAnco1=origin==='http://localhost' &&
+      location.pathname.toLowerCase()==='/anco1/mainpage.aspx' &&
+      desired.pathname.toLowerCase()==='/anco1/';
+    const scanTables=localAnco1?tables.slice(0,3):tables;
+    const rowGroups=scanTables.map(table=>Array.from(table.querySelectorAll('tr.jqgrow'))
+      .filter(visible).map(el=>({el,kind:'gridrow'})));
+    const checkGroups=scanTables.map(table=>Array.from(table.querySelectorAll('tr.jqgrow input.cbox[type="checkbox"]'))
       .filter(visible).filter(el=>el.closest('tr.jqgrow')?.closest('table.ui-jqgrid-btable')===table)
-      .map(el=>({el,kind:'gridcheck'}))).slice(0,3);
+      .map(el=>({el,kind:'gridcheck'})));
+    // Reserve controls for each visible grid, rather than letting the master
+    // consume all row/checkbox slots. The bounded protocol remains unchanged.
+    function balanced(groups,limit){
+      const out=[];
+      for(let i=0;out.length<limit && groups.some(g=>g.length>i);i++){
+        for(const g of groups){
+          if(g[i])out.push(g[i]);
+          if(out.length===limit)break;
+        }
+      }
+      return out;
+    }
+    const gridRows=localAnco1?balanced(rowGroups,6):rowGroups.flat().slice(0,5);
+    const gridChecks=localAnco1?balanced(checkGroups,6):checkGroups.flat().slice(0,3);
     // Give the print dialog and its radio choices precedence over numerous
     // jqGrid filter fields, without hiding the top-level ribbon navigation.
     const featured=ordinary.filter(x =>
@@ -351,8 +369,12 @@ async function operateControls(task) {
       (x.kind==='button' && String(label(x.el)).trim()==='In' &&
        !!x.el.closest?.('.ui-dialog')?.querySelector?.(
          '#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon')));
-    const rest=ordinary.filter(x=>!featured.includes(x));
-    const entries=grids.length ?
+    const rest=ordinary.filter(x=>!featured.includes(x) &&
+      (!localAnco1 || !['gridinfo','gridrow','gridcheck'].includes(x.kind)));
+    const reserved=[...featured.slice(0,18),...grids,...gridRows,...gridChecks];
+    const entries=localAnco1 && grids.length ?
+      [...rest.slice(0,Math.max(0,MAX-reserved.length)),...reserved].slice(0,MAX) :
+      grids.length ?
       [...rest.slice(0,24),...featured.slice(0,18),...rest.slice(24,37),...grids,
        ...gridRows,...gridChecks,...rest.slice(37)].slice(0,MAX) :
       [...rest.slice(0,24),...featured.slice(0,18),...rest.slice(24)].slice(0,MAX);
