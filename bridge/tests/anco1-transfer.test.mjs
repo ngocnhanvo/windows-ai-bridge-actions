@@ -41,3 +41,15 @@ test('helper is fixed-purpose, no credentials/IDs in public result, fails closed
   assert.equal((await inspectTestTransfer(base.documentNumber,fake,'linux')).result.code,'WINDOWS_ONLY');
   assert.equal((await inspectTestTransfer('anything',fake,'win32')).status,'denied');
 });
+
+test('HTTP.sys read-only owner classification is never treated as an authorized transfer',()=>{
+  const diagnostics=['LOCAL_HTTP_SYS_QUEUE_UNAVAILABLE','LOCAL_HTTP_SYS_QUEUE_UNVERIFIED',
+    'LOCAL_HTTP_SYS_QUEUE_AMBIGUOUS','LOCAL_HTTP_SYS_IIS_EXPRESS_CANDIDATE',
+    'LOCAL_HTTP_SYS_IIS_WORKER_CANDIDATE','LOCAL_HTTP_SYS_OTHER_CANDIDATE'];
+  for(const code of diagnostics){
+    const result=validateTransferProbe({status:'unavailable',code});
+    assert.equal(result.status,'unavailable');
+    assert.equal(result.result.code,code);
+    assert.equal(transferStageAllowed('browser.anco1.transfer.confirm',result),false);
+  }
+});
