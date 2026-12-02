@@ -488,7 +488,15 @@ async function operateControls(task) {
        !pagerState(box.querySelector('#pager'+id)))
       return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
     function cell(column){
-      const cells=Array.from(el.querySelectorAll('td[aria-describedby="'+id+'_'+column+'"]'));
+      // jqGrid filter name is colModel.index (SQL field), whereas gs_ ID
+      // and aria-describedby use colModel.name (column alias).
+      const filters=Array.from(box.querySelectorAll('tr.ui-search-toolbar input[name="'+column+'"]'))
+        .filter(f=>visible(f) && f.closest('.ui-jqgrid')===box &&
+          f.closest('.ui-jqgrid-hdiv') && /^gs_[A-Za-z0-9_.-]{1,64}$/.test(f.id||''));
+      const aliases=[...new Set(filters.map(f=>f.id.slice(3)))];
+      if(aliases.length!==1)return null;
+      const alias=aliases[0];
+      const cells=Array.from(el.querySelectorAll('td[aria-describedby="'+id+'_'+alias+'"]'));
       if(cells.length!==1 || cells[0].closest('tr.jqgrow')!==el || !visible(cells[0]) ||
          cells[0].querySelector('input,textarea,select,button,a,[contenteditable]'))return null;
       return String(cells[0].innerText||'').trim();
