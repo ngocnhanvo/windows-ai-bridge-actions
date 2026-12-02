@@ -236,3 +236,25 @@ test('Anco1 sidebar requires click group then visible leaf, with a fresh page to
   const wrong=await f.operate({kind:'controls',targetSite:'http://localhost/'});
   assert.equal(wrong.controls.some(x=>x.kind==='module'&&x.label==='Danh mục'),false);
 });
+
+test('Anco1 jqGrid text filter emits keydown only in a search header',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  f.field.id='gs_ma_edi';
+  f.field.closest=s=>s==='tr.ui-search-toolbar'||s==='.ui-jqgrid-hdiv'?{}:null;
+  let listing=await f.operate({kind:'controls',targetSite});
+  assert.equal((await f.operate({kind:'fill',targetSite,controlId:'c1',pageToken:listing.pageToken,value:'WAB_TEST'})).code,'FIELD_FILLED');
+  assert.deepEqual(f.field.events,['input','change','keydown']);
+  assert.equal(f.save.clicked,0);
+  f.field.events=[];
+  f.field.closest=()=>null;
+  listing=await f.operate({kind:'controls',targetSite});
+  assert.equal((await f.operate({kind:'fill',targetSite,controlId:'c1',pageToken:listing.pageToken,value:''})).code,'FIELD_FILLED');
+  assert.deepEqual(f.field.events,['input','change']);
+  const other=await fixture();
+  other.field.id='gs_ma_edi';
+  other.field.closest=s=>s==='tr.ui-search-toolbar'||s==='.ui-jqgrid-hdiv'?{}:null;
+  const a=await other.operate({kind:'controls',targetSite:site});
+  await other.operate({kind:'fill',targetSite:site,controlId:'c1',pageToken:a.pageToken,value:'WAB_TEST'});
+  assert.deepEqual(other.field.events,['input','change']);
+});

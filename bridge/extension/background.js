@@ -438,6 +438,17 @@ async function operateControls(task) {
   }
   el.dispatchEvent(new Event('input',{bubbles:true}));
   el.dispatchEvent(new Event('change',{bubbles:true}));
+  // Anco1 jqGrid filterToolbar(searchOnEnter:false) listens to keydown,
+  // not input/change. Only emit a non-submitting event inside the local
+  // grid's search header; ordinary form fields retain prior behavior.
+  if(origin==='http://localhost' &&
+     location.pathname.toLowerCase()==='/anco1/mainpage.aspx' &&
+     desired.pathname.toLowerCase()==='/anco1/' &&
+     el instanceof HTMLInputElement && el.type==='text' &&
+     el.id.startsWith('gs_') && el.closest('tr.ui-search-toolbar') &&
+     el.closest('.ui-jqgrid-hdiv')) {
+    el.dispatchEvent(new Event('keydown',{bubbles:true,cancelable:true}));
+  }
   return {status:el.value===value?'ok':'unavailable',
     code:el.value===value?'FIELD_FILLED':'VALUE_REJECTED',
     controlId:task.controlId,url:beforeUrl};
