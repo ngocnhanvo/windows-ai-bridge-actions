@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { Script } from 'node:vm';
+import { validateConfig } from '../src/config.mjs';
+import { parseCommand, formatCommand } from '../src/protocol.mjs';
+import { sanitizeBrowserControlResult } from '../src/browser-control-policy.mjs';
+import { ActiveTabRelay, EXTENSION_ORIGIN } from '../src/active-tab-relay.mjs';
+import { execute } from '../src/engine.mjs';
+
+const config=validateConfig({
+  repo:'ngocnhanvo/windows-ai-bridge',issueNumber:1,
+  authorizedAuthors:['ngocnhanvo'],pollIntervalMs:20000,
+  browser:{enabled:false,apps:{}},
+  desktop:{enabled:true,deniedProcesses:[]},
+  browserBridge:{enabled:true,port:17761,deniedSites:['http://localhost/anco1/']}
+});
+const site='http://localhost/ancotrading/';
+const token='a'.repeat(24);
+const fresh=()=>new Date(Date.now()+120000).toISOString();
+const command=(action)=>({
+  id:'controls-check-12345',action,sessionId:'control-test-sess',site,
+  expiresAt:fresh()
+});
+const headers=(secret)=>({
+  'Origin':EXTENSION_ORIGIN,'X-WAB-Client':'v1','X-WAB-Token':secret,
+  'X-WAB-Browser':'chrome','X-WAB-Session':'b'.repeat(32),
+  'X-WAB-Features':'target-site-v1,controls-v1'
+});
+
+test('control commands require precise site, page digest and bounded control IDs',()=>{
+  for(const action of ['browser.controls','browser.click','browser.fill']){
+    const cmd=command(action);
+    if(action!=='browser.controls'){
+      cmd.controlId='c4';cmd.pageToken=token;
+      if(action==='browser.fill')cmd.value='test value';
+    }
+    assert.deepEqual(parseCommand(formatCommand(cmd)),cmd);
+    assert.throws(()=>parseCommand(formatCommand({...cmd,site:undefined})));
+    assert.throws(()=>parseCommand(formatCommand({...cmd,site:'https://example.com/?a=1'})));
+    assert.throws(()=>parseCommand(formatCommand({...cmd,selector:'.delete-all'})),/UNKNOWN_FIELD/);
+    if(action==='browser.fill'){
+      assert.throws(()=>parseCommand(formatCommand({...cmd,value:'a'.repeat(161)})),/BAD_FILL_VALUE/);
+    }
+    if(action==='browser.click'){
+      assert.throws(()=>parseCommand(formatCommand({...cmd,controlId:'c50'})),/BAD_CONTROL_ID/);
+      assert.throws(()=>parseCommand(formatCommand({...cmd,pageToken:'forged'})),/BAD_PAGE_TOKEN/);
+      assert.throws(()=>parseCommand(formatCommand({...cmd,value:'secret'})),/VALUE_NOT_APPLICABLE/);
+    }
+  }
+});
+
+test('browser control sanitization returns only brief labels and no form values',()=>{
+  const result=sanitizeBrowserControlResult({
+    browser:'chrome',status:'ok',url:site+'Default-Security.aspx?secret=abc',
+    pageToken:token,controls:[
+      {id:'c0',kind:'link',label:'Phát triển sản phẩm'},
+      {id:'c1',kind:'field',label:'Nhập email test@example.com'},
+      {id:'c2',kind:'gridinfo',label:'Grid grid_ds_yeucaucapnhat: 10 rows, 0 selected, multiselect no'},
+      {id:'c3',kind:'gridrow',label:'Grid grid_ds_yeucaucapnhat row 1'},
+      {id:'c4',kind:'gridcheck',label:'Grid grid_ds_hosochungtu checkbox row 1 [unchecked]'},
+      {id:'c52',kind:'field',label:'Unsafe'},
+    ],
+    cookie:'TOKEN',values:['PRIVATE']
+  },config,command('browser.controls'));
+  assert.equal(result.status,'ok');
+  assert.equal(result.result.controls.length,5);
+  assert.equal(result.result.controls[2].kind,'gridinfo');
+  assert.equal(result.result.controls[3].kind,'gridrow');
+  assert.equal(result.result.controls[4].kind,'gridcheck');
+  assert.equal(result.result.path,'/ancotrading/Default-Security.aspx');
+  assert.equal(result.result.controls[1].label,'Nhập email [email]');
+  assert.ok(!JSON.stringify(result).includes('TOKEN'));
+  assert.ok(!JSON.stringify(result).includes('PRIVATE'));
+  assert.ok(!JSON.stringify(result).includes('secret=abc'));
+  const blocked=sanitizeBrowserControlResult({
+    status:'ok',browser:'chrome',url:'http://localhost/anco1/',pageToken:token,controls:[]
+  },config,command('browser.controls'));
+  assert.equal(blocked.status,'denied');
+  const filled=sanitizeBrowserControlResult({
+    status:'ok',code:'FIELD_FILLED',browser:'chrome',url:site+'index.aspx',
+    controlId:'c1',value:'private string'
+  },config,{...command('browser.fill'),controlId:'c1',pageToken:token,value:'private string'});
+  assert.equal(filled.status,'ok');
+  assert.ok(!JSON.stringify(filled).includes('private string'));
+});
+
+test('relay rejects older extensions and runs one verified control job without arbitrary scripts',async t=>{
+  const relay=new ActiveTabRelay(config,{port:0});
+  await relay.start();
+  t.after(()=>relay.close());
+  let response=await fetch('http://127.0.0.1:'+relay.port+'/v1/connect',{
+    headers:{'Origin':EXTENSION_ORIGIN,'X-WAB-Client':'v1'}
+  });
+  const {token:secret}=await response.json();
+  const cmd=command('browser.controls');
+  assert.equal((await execute(cmd,config,{activeTabRelay:relay})).result.code,
+    'BROWSER_EXTENSION_RELOAD_REQUIRED');
+  response=await fetch('http://127.0.0.1:'+relay.port+'/v1/poll',{
+    headers:headers(secret)
+  });
+  const idle=await response.json();
+  assert.equal(idle.job,null);
+  assert.equal(relay.getStatus().result.browserControlsSupported,true);
+  const wait=execute(cmd,config,{activeTabRelay:relay});
+  response=await fetch('http://127.0.0.1:'+relay.port+'/v1/poll',{
+    headers:headers(secret)
+  });
+  const {job}=await response.json();
+  assert.equal(job.kind,'controls');
+  assert.equal(job.targetSite,site);
+  assert.ok(!Object.hasOwn(job,'value'));
+  response=await fetch('http://127.0.0.1:'+relay.port+'/v1/result',{
+    method:'POST',
+    headers:{...headers(secret),'Content-Type':'application/json'},
+    body:JSON.stringify({id:job.id,data:{
+      browser:'chrome',status:'ok',url:site+'Default-Security.aspx',
+      pageToken:token,controls:[{id:'c0',kind:'link',label:'Trang chủ'}]
+    }})
+  });
+  assert.equal(response.status,200);
+  assert.equal((await wait).result.controls[0].label,'Trang chủ');
+});
+
+test('extension operates only on stable snapshot control IDs, never arbitrary JS',async()=>{
+  const js=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
+  assert.doesNotThrow(()=>new Script(js));
+  assert.match(js,/async function operateControls/);
+  assert.match(js,/PAGE_CHANGED/);
+  assert.match(js,/SENSITIVE_FIELD/);
+  assert.match(js,/ACTION_BLOCKED/);
+  assert.match(js,/pageToken/);
+  assert.match(js,/controlId/);
+  assert.match(js,/matchesTarget/);
+  assert.match(js,/table\.ui-jqgrid-btable/);
+  assert.match(js,/tr\.jqgrow/);
+  assert.match(js,/world:'ISOLATED'/);
+  assert.doesNotMatch(js,/eval\(|new Function\(|executeScript\(\{[^}]*code:/);
+});

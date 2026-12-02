@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseCommand, formatCommand, checkFresh, parseResult } from '../src/protocol.mjs';
+import { validateConfig } from '../src/config.mjs';
+import { processOnce, execute } from '../src/engine.mjs';
+import { readState } from '../src/state.mjs';
+import { GitHubChannel } from '../src/github.mjs';
+
+const fresh = () => new Date(Date.now() + 120000).toISOString();
+const cmd = (id, action = 'ping') => ({ id, action, sessionId: 'session-123', expiresAt: fresh() });
+const config = validateConfig({
+  repo: 'ngocnhanvo/windows-ai-bridge', issueNumber: 1,
+  authorizedAuthors: ['ngocnhanvo'], pollIntervalMs: 20000,
+  browser: { enabled: false, apps: {} }
+});
+
+test('strict protocol accepts only known actions and whitelisted fields', () => {
+  const command = cmd('ping-1234');
+  assert.deepEqual(parseCommand(formatCommand(command)), command);
+  assert.throws(() => parseCommand(formatCommand({ ...cmd('ping-1234'), action: 'shell.exec' })), /ACTION_NOT_ALLOWED/);
+  assert.throws(() => parseCommand(formatCommand({ ...cmd('ping-1234'), command: 'whoami' })), /UNKNOWN_FIELD/);
+  assert.throws(() => parseCommand(formatCommand({ ...cmd('ping-1234'), appId: 'excel' })), /APP_NOT_APPLICABLE/);
+  assert.equal(parseCommand('Free text is not a command'), null);
+});
+
+test('expiry and 15 minute maximum lifespan are enforced', () => {
+  assert.equal(checkFresh({ expiresAt: new Date(Date.now()-1000).toISOString() }), 'EXPIRED');
+  assert.equal(checkFresh({ expiresAt: new Date(Date.now()+3600000).toISOString() }), 'TTL_TOO_LONG');
+  assert.equal(checkFresh(cmd('ping-1234')), null);
+});
+
+test('configuration denies invalid scopes', () => {
+  assert.throws(() => validateConfig({ ...config, authorizedAuthors: [] }), /BAD_AUTHORS/);
+  assert.throws(() => validateConfig({ ...config, pollIntervalMs: 100 }), /BAD_POLL_INTERVAL/);
+  assert.throws(() => validateConfig({ ...config, browser: { enabled: true, apps: { unsafe: {
+    startUrl: 'https://internal.example/', allowedOrigins: ['https://other.example']
+  } } } }), /START_URL_NOT_ALLOWLISTED/);
+});
+
+test('untrusted users cannot submit commands; valid ping replies once', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wab-'));
+  const posted = [];
+  const comments = [
+    { id: 1, user: { login: 'attacker' }, body: formatCommand(cmd('ping-evil1')) },
+    { id: 2, user: { login: 'ngocnhanvo' }, body: formatCommand(cmd('ping-good1')) }
+  ];
+  const channel = { listComments: async () => comments, postComment: async b => { posted.push(b); return 300; } };
+  try {
+    assert.equal((await processOnce({ channel, config, directory: dir })).handled, 1);
+    assert.equal(posted.length, 1);
+    const outcome = parseResult(posted[0]);
+    assert.equal(outcome.id, 'ping-good1');
+    assert.equal(outcome.result.message, 'pong');
+    assert.equal((await processOnce({ channel, config, directory: dir })).handled, 0);
+    assert.equal(posted.length, 1);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('executing journal entry after crash is never blindly replayed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wab-'));
+  const posted = [];
+  const comment = { id: 7, user: { login: 'ngocnhanvo' }, body: formatCommand(cmd('ping-restart')) };
+  const channel = { listComments: async () => [comment], postComment: async b => { posted.push(b); return 101; } };
+  try {
+    await writeFile(join(dir, 'journal.json'), JSON.stringify({version: 1, commands: {7: {phase: 'executing', id: 'ping-restart'}}}));
+    const result = await processOnce({ channel, config, directory: dir });
+    assert.equal(result.handled, 1);
+    assert.equal(parseResult(posted[0]).result.code, 'UNCERTAIN_AFTER_RESTART_NOT_REPLAYED');
+    assert.equal((await readState(dir)).commands[7].phase, 'done');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('local STOP file prevents processing', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wab-'));
+  try {
+    await writeFile(join(dir, 'STOP'), '');
+    const answer = await processOnce({ channel: { listComments: () => { throw Error('Must not poll'); } }, config, directory: dir });
+    assert.equal(answer.stopped, true);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('browser is disabled by default', async () => {
+  const res = await execute({ ...cmd('observe123'), action: 'browser.observe', appId: 'anco1' }, config);
+  assert.deepEqual(res, { status: 'denied', result: { code: 'BROWSER_DISABLED' } });
+});
+
+test('GitHub channel uses fixed API endpoints and never sends payloads to arbitrary URLs', async () => {
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({url, options});
+    return {ok:true, headers:{get:()=>''}, json:async()=> url.includes('/comments?') ? [] : {id:345}};
+  };
+  const gh = new GitHubChannel({repo:'ngocnhanvo/windows-ai-bridge',issueNumber:1,token:'secret',fetchImpl});
+  assert.deepEqual(await gh.listComments(), []);
+  assert.equal(await gh.postComment('test'),345);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].url, 'https://api.github.com/repos/ngocnhanvo/windows-ai-bridge/issues/1/comments?per_page=100&page=1');
+  assert.equal(requests[1].options.method, 'POST');
+  assert.equal(requests[1].options.redirect, 'error');
+});
