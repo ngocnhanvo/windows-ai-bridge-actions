@@ -15,9 +15,25 @@ try {
     $sites = @($manager.Sites | Where-Object {
         @($_.Bindings | Where-Object { $_.Protocol -eq 'http' -and $_.BindingInformation -match '^(?:\*|127\.0\.0\.1|0\.0\.0\.0|\[::\]|\[::1\]):80:(?:localhost)?$' }).Count -gt 0
     })
-    if ($sites.Count -ne 1 -or $sites[0].State.ToString() -ne 'Started') { Fail 'IIS_SITE_UNVERIFIED'; return }
+    if ($sites.Count -eq 0) {
+        $all = @($manager.Sites)
+        if ($all.Count -eq 0) { Fail 'IIS_NO_SITES'; return }
+        $port80 = @($all | Where-Object {
+            @($_.Bindings | Where-Object { $_.Protocol -eq 'http' -and $_.BindingInformation -match ':80:' }).Count -gt 0
+        })
+        if ($port80.Count -eq 0) { Fail 'IIS_NO_PORT_80'; return }
+        Fail 'IIS_BINDING_UNVERIFIED'
+        return
+    }
+    if ($sites.Count -gt 1) { Fail 'IIS_SITE_AMBIGUOUS'; return }
+    if ($sites[0].State.ToString() -ne 'Started') { Fail 'IIS_SITE_STOPPED'; return }
     $apps = @($sites[0].Applications | Where-Object { $_.Path -ieq '/anco1' })
-    if ($apps.Count -ne 1) { Fail 'IIS_APP_UNVERIFIED'; return }
+    if ($apps.Count -ne 1) {
+        $root=@($sites[0].Applications | Where-Object { $_.Path -eq '/' })
+        if ($root.Count -eq 1) { Fail 'IIS_APP_NOT_REGISTERED'; return }
+        Fail 'IIS_APP_UNVERIFIED'
+        return
+    }
     $section = $manager.GetWebConfiguration($sites[0].Name, '/anco1').GetSection('connectionStrings')
     $entries = @($section.GetCollection() | Where-Object { $_.GetAttributeValue('name') -ceq 'edoc2014ConnectionString' })
     if ($entries.Count -ne 1 -or $entries[0].GetAttributeValue('providerName') -ne 'System.Data.SqlClient') { Fail 'TEST_DB_UNVERIFIED'; return }

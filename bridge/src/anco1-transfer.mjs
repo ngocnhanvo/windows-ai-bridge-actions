@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const helper=fileURLToPath(new URL('../scripts/Inspect-Anco1TestTransfer.ps1',import.meta.url));
 const safeId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const safeQty=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1e12;
-const codes=new Set(['BAD_TRANSFER_TARGET','IIS_SITE_UNVERIFIED','IIS_APP_UNVERIFIED','TEST_DB_UNVERIFIED','TRANSFER_NOT_FOUND','TRANSFER_AMBIGUOUS','TRANSFER_STATE','TRANSFER_ROW_COUNT','TEST_DB_PROBE_FAILED']);
+const codes=new Set(['BAD_TRANSFER_TARGET','IIS_SITE_UNVERIFIED','IIS_NO_SITES','IIS_NO_PORT_80','IIS_BINDING_UNVERIFIED','IIS_SITE_AMBIGUOUS','IIS_SITE_STOPPED','IIS_APP_NOT_REGISTERED','IIS_APP_UNVERIFIED','TEST_DB_UNVERIFIED','TRANSFER_NOT_FOUND','TRANSFER_AMBIGUOUS','TRANSFER_STATE','TRANSFER_ROW_COUNT','TEST_DB_PROBE_FAILED']);
 export function validateTransferProbe(raw){
   if(raw?.status!=='ok'||raw.code!=='TEST_TRANSFER_VERIFIED')
     return {status:'unavailable',result:{code:codes.has(raw?.code)?raw.code:'TEST_DB_PROBE_FAILED'}};

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "10abf3cb474a6dedc3a3667c998e6be2bcbb5bfc",
+  "originCommit": "1c06bc498bbec073ebc501404afe32aa435328cc",
   "note": "Audited publicly shareable Bridge source snapshot, including guarded Anco1 test-only transfer. No user config, issue records, or credentials.",
   "files": [
     {
@@ -14,7 +14,7 @@
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "6105e5e3ff368a938f48d0632df0b8e2186b15b4"
+      "sha1": "67f317024fe5fff5787e02de285705bad8086b13"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "d1b047472b81b19a511bf3532cdde122dcef9d79"
+      "sha1": "f4e6f217b4ef5d5b805e6fd4a79b6ade35fa3140"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -42,7 +42,7 @@
     },
     {
       "path": "scripts/Inspect-Anco1TestTransfer.ps1",
-      "sha1": "539f983712b5828cd660a15dc96b6a3a0d0d2d03"
+      "sha1": "0fdc4db372e429e379ca310568916e04660511d2"
     },
     {
       "path": "scripts/Install-Agent.ps1",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/anco1-transfer.mjs",
-      "sha1": "698dc995bcdf3d784e137f14db9c2d339a989058"
+      "sha1": "8b0d94090dea0d15091b3bc71f0a112a74472e2c"
     },
     {
       "path": "src/browser-control-policy.mjs",
