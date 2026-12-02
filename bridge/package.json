@@ -1,9 +1,9 @@
 {
   "name": "windows-ai-bridge",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "type": "module",
-  "description": "Windows AI Bridge 0.6.5: scoped AncoTrading print dialogs and verified public tool staging",
+  "description": "Windows AI Bridge 0.6.6: scoped Excel cell range reading and synthetic COM self-test",
   "engines": {
     "node": ">=22"
   },

@@ -32,7 +32,9 @@ test('explicit Windows process denylist blocks fixed actions before invoking Pow
     ['browser.extension.reload','chrome'],
     ['browser.chrome.open-extensions','chrome'],
     ['desktop.excel.open','excel'],
-    ['desktop.excel.inspect','excel']
+    ['desktop.excel.inspect','excel'],
+    ['desktop.excel.read','excel'],
+    ['desktop.excel.selftest','excel']
   ]){
     const restricted=validateConfig({...config,desktop:{enabled:true,deniedProcesses:[process]}});
     const response=await runWindowsAction(action,restricted,()=>{throw Error('must not run')},'win32');
@@ -247,4 +249,54 @@ test('Chrome reload geometric fallback is scoped, unambiguous, and redacted',asy
   assert.equal(out.result.geometricReloadInvoked,true);
   assert.equal(out.result.targetRectValid,true);
   assert.ok(!JSON.stringify(out).includes('secret.local'));
+});
+
+
+test('Excel range request requires exact names, small A1 rectangle, no arbitrary path',()=>{
+  const item={...command('desktop.excel.read'),workbookName:'Report.xls',sheetName:'Customs',range:'A1:D12'};
+  assert.deepEqual(parseCommand(formatCommand(item)),item);
+  for(const range of ['A1:XFD1048576','A1:A49','A0','XFE1','A1048577','A2:A1','A1,B2','Sheet!A1','$A$1','a1'])
+    assert.throws(()=>parseCommand(formatCommand({...item,range})),/BAD_EXCEL_RANGE/);
+  for(const workbookName of ['C:\\Report.xls','../Report.xls','-Action','"Report.xls"'])
+    assert.throws(()=>parseCommand(formatCommand({...item,workbookName})),/BAD_EXCEL_TARGET/);
+  assert.throws(()=>parseCommand(formatCommand({...command('desktop.excel.inspect'),range:'A1'})),/EXCEL_TARGET_NOT_APPLICABLE/);
+  const self=command('desktop.excel.selftest');
+  assert.deepEqual(parseCommand(formatCommand(self)),self);
+});
+test('Excel read passes only validated arguments to fixed script and rejects invalid target',async()=>{
+  const target={workbookName:'Report.xls',sheetName:'Customs',range:'A1:B1'};
+  const res=await runWindowsAction('desktop.excel.read',config,(program,args,options,cb)=>{
+    assert.equal(program,'powershell.exe');
+    assert.ok(args[3].endsWith('Excel-Bridge.ps1'));
+    assert.deepEqual(args.slice(4),['-Action','Read','-WorkbookName','Report.xls','-SheetName','Customs','-RangeAddress','A1:B1']);
+    assert.equal(options.maxBuffer,131072);
+    cb(null,JSON.stringify({status:'unavailable',code:'EXCEL_WORKBOOK_NOT_FOUND'}),'');
+  },'win32',target);
+  assert.equal(res.result.code,'EXCEL_WORKBOOK_NOT_FOUND');
+  const bad=await runWindowsAction('desktop.excel.read',config,()=>{throw Error('must not run')},'win32',{...target,range:'A1:XFD99'});
+  assert.equal(bad.result.code,'BAD_EXCEL_TARGET');
+});
+test('Excel range sanitizer preserves typed numbers and formula, removes unrelated fields and external refs',()=>{
+  const raw={status:'ok',code:'EXCEL_RANGE_READ',data:{range:'A1:B1',fullName:'private path',
+    cells:[{address:'A1',value:6,text:'6.00',hasFormula:true,formula:'=A2*A3',numberFormat:'0.00',bold:true,
+      merged:false,rowHeight:15,columnWidth:10,private:'unrelated'},
+      {address:'B1',value:'staff@example.com',hasFormula:true,formula:'=WEBSERVICE("https://private.example")'}]}};
+  const out=sanitizeWindowsAction('desktop.excel.read',raw);
+  assert.equal(out.status,'ok');
+  assert.equal(out.result.cells[0].value,6);
+  assert.equal(out.result.cells[0].formula,'=A2*A3');
+  assert.equal(out.result.cells[0].numberFormat,'0.00');
+  assert.equal(out.result.cells[0].bold,true);
+  assert.equal(out.result.cells[1].value,'[email]');
+  assert.equal(out.result.cells[1].formula,'[external reference redacted]');
+  assert.ok(!JSON.stringify(out).includes('private path'));
+  assert.ok(!JSON.stringify(out).includes('unrelated'));
+  assert.equal(sanitizeWindowsAction('desktop.excel.read',{...raw,data:{range:'A1',cells:raw.data.cells}}).status,'error');
+});
+test('Excel synthetic smoke test reports only checks, never fixture/user data',()=>{
+  const out=sanitizeWindowsAction('desktop.excel.selftest',{status:'ok',code:'EXCEL_SELFTEST_PASS',
+    data:{value:true,formula:true,numberFormat:true,bold:true,merge:true,other:'private'}});
+  assert.equal(out.status,'ok');
+  assert.equal(out.result.formula,true);
+  assert.ok(!JSON.stringify(out).includes('private'));
 });

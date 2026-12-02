@@ -8,8 +8,25 @@ const SAFE_SITE = /^[a-z0-9.:/\-]{1,200}$/;
 const SAFE_CONTROL = /^c(?:[0-9]|[1-4][0-9])$/;
 const SAFE_PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const SAFE_TOOL = /^[a-z][a-z0-9-]{2,31}$/;
-const ACTIONS = new Set(['ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.click', 'browser.fill', 'desktop.excel.open', 'desktop.excel.inspect', 'tool.install', 'tool.status']);
+const ACTIONS = new Set(['ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.click', 'browser.fill', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
 const MAX_TTL_MS = 15 * 60 * 1000;
+export function parseExcelRange(value) {
+  if (typeof value !== 'string' || value.length > 25) throw new Error('BAD_EXCEL_RANGE');
+  const match = /^([A-Z]{1,3})([1-9][0-9]{0,6})(?::([A-Z]{1,3})([1-9][0-9]{0,6}))?$/.exec(value);
+  if (!match) throw new Error('BAD_EXCEL_RANGE');
+  const col = s => [...s].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0);
+  const c1=col(match[1]), r1=Number(match[2]), c2=col(match[3]||match[1]), r2=Number(match[4]||match[2]);
+  if (c2<c1 || r2<r1 || c2>16384 || r2>1048576 || (c2-c1+1)*(r2-r1+1)>48)
+    throw new Error('BAD_EXCEL_RANGE');
+  return {c1,r1,c2,r2,count:(c2-c1+1)*(r2-r1+1)};
+}
+export function validateExcelReadTarget(target) {
+  const safeName=(v,max)=>typeof v==='string' && v.length>0 && v.length<=max &&
+    v===v.trim() && !v.startsWith('-') && !/[\u0000-\u001f\u007f\\/:*?"<>|\[\]]/.test(v);
+  if (!safeName(target?.workbookName,180) || !safeName(target?.sheetName,31))
+    throw new Error('BAD_EXCEL_TARGET');
+  return parseExcelRange(target.range);
+}
 
 export function parseCommand(body) {
   if (typeof body !== 'string' || body.length > 4096 || !body.trim().startsWith(COMMAND_TAG)) return null;
@@ -18,7 +35,7 @@ export function parseCommand(body) {
   let command;
   try { command = JSON.parse(match[1]); } catch { throw new Error('BAD_COMMAND_JSON'); }
   if (!command || typeof command !== 'object' || Array.isArray(command)) throw new Error('BAD_COMMAND_OBJECT');
-  const fields = ['id', 'action', 'sessionId', 'expiresAt', 'appId', 'pageId', 'processName', 'site', 'controlId', 'pageToken', 'value', 'toolId'];
+  const fields = ['id', 'action', 'sessionId', 'expiresAt', 'appId', 'pageId', 'processName', 'site', 'controlId', 'pageToken', 'value', 'toolId', 'workbookName', 'sheetName', 'range'];
   if (Object.keys(command).some(key => !fields.includes(key))) throw new Error('UNKNOWN_FIELD');
   if (!SAFE_ID.test(command.id ?? '')) throw new Error('BAD_COMMAND_ID');
   if (!SAFE_ID.test(command.sessionId ?? '')) throw new Error('BAD_SESSION_ID');
@@ -59,6 +76,9 @@ export function parseCommand(body) {
     if (typeof command.value !== 'string' || command.value.length > 160 ||
         /[\u0000-\u0008\u000b-\u001f\u007f]/.test(command.value)) throw new Error('BAD_FILL_VALUE');
   } else if (Object.hasOwn(command,'value')) throw new Error('VALUE_NOT_APPLICABLE');
+  if (command.action === 'desktop.excel.read') validateExcelReadTarget(command);
+  else if (['workbookName','sheetName','range'].some(key=>Object.hasOwn(command,key)))
+    throw new Error('EXCEL_TARGET_NOT_APPLICABLE');
   return Object.freeze(command);
 }
 

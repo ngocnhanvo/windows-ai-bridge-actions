@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "355bae0aac38724f28713081fe5cf63d66bc11a4",
+  "originCommit": "3b758040709e764374e27facb0c573cf98e690da",
   "note": "Audited publicly shareable Bridge source snapshot. No user config, control Issue data, or private Git history.",
   "files": [
     {
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "66cbf5d0ddb2ac3813d7c4d67b12fe91f46f4077"
+      "sha1": "2b1d62f60f95e25f0cf7386229ed2e3f26647ad5"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -34,7 +34,7 @@
     },
     {
       "path": "scripts/Excel-Bridge.ps1",
-      "sha1": "25dc4a66892b8cbaa2092077e00a910e08c049a3"
+      "sha1": "a71dce7dad8450404324a185c77a1671d8e52b64"
     },
     {
       "path": "scripts/Get-ActiveWindow.ps1",
@@ -118,7 +118,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "f5000dc3389131703c29cba8be717854e4b40b7c"
+      "sha1": "9ea5b56350beff80fe3a2bc74342097e4b037520"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -130,7 +130,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "b87e1bf6452c4e453c7358a9a825e1229ddea2a3"
+      "sha1": "3862a3907a1f4a586911b94a63f6ba55d9c29dec"
     },
     {
       "path": "src/public-tools.mjs",
@@ -150,7 +150,7 @@
     },
     {
       "path": "src/windows-automation.mjs",
-      "sha1": "542e9c3bd12da36dcea746161d7c22a365b9a41e"
+      "sha1": "65337de5c75654c0413a25ffc45e7a808ad56cb8"
     },
     {
       "path": "test/public-tools.test.mjs",
@@ -198,7 +198,7 @@
     },
     {
       "path": "tests/windows-automation.test.mjs",
-      "sha1": "5bda6d66cdee837c51ec88c1d7db22f960df545b"
+      "sha1": "fe385b222411c97bb4cf0c0cea48d38c9fd3d825"
     }
   ]
 }
