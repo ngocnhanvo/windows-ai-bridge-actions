@@ -488,24 +488,34 @@ async function operateControls(task) {
        !pagerState(box.querySelector('#pager'+id)))
       return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
     function cell(column){
-      // jqGrid filter name is colModel.index (SQL field), whereas gs_ ID
-      // and aria-describedby use colModel.name (column alias).
-      const filters=Array.from(box.querySelectorAll('tr.ui-search-toolbar input[name="'+column+'"]'))
+      // Identify the actual visible search control in this grid; jqGrid
+      // uses SQL index as name and the column alias as gs_ ID.
+      const filters=Array.from(box.querySelectorAll('input[name="'+column+'"],select[name="'+column+'"]'))
         .filter(f=>visible(f) && f.closest('.ui-jqgrid')===box &&
-          f.closest('.ui-jqgrid-hdiv') && /^gs_[A-Za-z0-9_.-]{1,64}$/.test(f.id||''));
-      const aliases=[...new Set(filters.map(f=>f.id.slice(3)))];
-      if(aliases.length!==1)return null;
+          f.closest('tr.ui-search-toolbar') && f.closest('.ui-jqgrid-hdiv'));
+      if(!filters.length)return {error:'FILTER'};
+      const aliases=[...new Set(filters.map(f=>String(f.id||'').replace(/^gs_/,'')))];
+      if(aliases.length!==1 || !/^[A-Za-z0-9_.-]{1,64}$/.test(aliases[0]) ||
+         filters.some(f=>!String(f.id||'').startsWith('gs_')))return {error:'ALIAS'};
       const alias=aliases[0];
       const cells=Array.from(el.querySelectorAll('td[aria-describedby="'+id+'_'+alias+'"]'));
-      if(cells.length!==1 || cells[0].closest('tr.jqgrow')!==el || !visible(cells[0]) ||
-         cells[0].querySelector('input,textarea,select,button,a,[contenteditable]'))return null;
-      return String(cells[0].innerText||'').trim();
+      if(cells.length!==1 || cells[0].closest('tr.jqgrow')!==el)return {error:'CELL'};
+      if(!visible(cells[0]))return {error:'HIDDEN'};
+      // Formatter links/spans may wrap ordinary displayed text. Do not
+      // inspect attributes or URLs, click, or read form values.
+      if(cells[0].querySelector('input,textarea,select,button,[contenteditable]'))return {error:'EDITOR'};
+      return {value:String(cells[0].innerText||'').trim()};
     }
-    const code=cell('dvt_sp.ma_edi'), name=cell('dvt_sp.ten_dvt');
-    if(!code || !/^[A-Za-z0-9_.-]{1,12}$/.test(code) || /\d{6,}/.test(code) || !name ||
-       !/^[\p{L}\p{M}0-9 ()²³./-]{1,40}$/u.test(name) ||
+    const a=cell('dvt_sp.ma_edi'), b=cell('dvt_sp.ten_dvt');
+    const code=a.value, name=b.value;
+    const reject=reason=>({status:'unavailable',code:reason,url:beforeUrl});
+    if(a.error)return reject('UNIT_CODE_'+a.error);
+    if(b.error)return reject('UNIT_NAME_'+b.error);
+    if(!code || !/^[A-Za-z0-9_.-]{1,12}$/.test(code) || /\d{6,}/.test(code))
+      return reject('UNIT_CODE_FORMAT');
+    if(!name || !/^[\p{L}\p{M}0-9 ()²³./-]{1,40}$/u.test(name) ||
        /\d{6,}|(?:https?|www\.)/i.test(name))
-      return {status:'unavailable',code:'VALUE_REJECTED',url:beforeUrl};
+      return reject('UNIT_NAME_FORMAT');
     return {status:'ok',code:'UNIT_ROW_READ',controlId:task.controlId,url:beforeUrl,
       unit:{code,name}};
   }
