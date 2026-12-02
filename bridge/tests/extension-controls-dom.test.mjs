@@ -415,3 +415,53 @@ test('Anco1 reviewed pager exposes numeric page state, blocks stale and disabled
   assert.equal(buttons.next.clicked,1);
   assert.equal(f.save.clicked,0);
 });
+
+test('explicit unit read returns only two reviewed visible cells; no click, other grid, hidden or suspicious content',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  const id='gridMD_00_DVTJQGS';
+  const box=new f.FakeElement('div',{id:'gbox_'+id});
+  const table=new f.FakeElement('table',{id});
+  const row=new f.FakeElement('tr',{id:'test-unit'});
+  const pager=new f.FakeElement('div',{id:'pager'+id});
+  const input=new f.HTMLInputElement('page');
+  input.value='1';
+  const end=new f.FakeElement('span',{},'1');
+  table.matches=s=>s==='table.ui-jqgrid-btable';
+  table.querySelectorAll=s=>s==='tr.jqgrow'?[row]:[];
+  table.closest=s=>s==='.ui-jqgrid'?box:null;
+  row.matches=s=>s==='tr.jqgrow';
+  row.closest=s=>s==='table.ui-jqgrid-btable'?table:null;
+  row.classList={contains:()=>false};
+  row.querySelector=()=>null;
+  pager.matches=s=>s==='div.ui-jqgrid-pager';
+  pager.closest=s=>s==='.ui-jqgrid'?box:null;
+  box.querySelector=s=>s==='#'+id?table:s==='#'+pager.id?pager:null;
+  pager.querySelector=s=>s==='input.ui-pg-input'?input:s==='#sp_1_'+pager.id?end:null;
+  const code=new f.FakeElement('td',{},'PCS');
+  const name=new f.FakeElement('td',{},'Cái');
+  for(const cell of [code,name]){
+    cell.closest=s=>s==='tr.jqgrow'?row:null;
+    cell.querySelector=()=>null;
+  }
+  row.querySelectorAll=s=>s==='td[aria-describedby="'+id+'_dvt_sp.ma_edi"]'?[code]:
+    s==='td[aria-describedby="'+id+'_dvt_sp.ten_dvt"]'?[name]:[];
+  f.nodes.push(table,row,pager);
+  let a=await f.operate({kind:'controls',targetSite});
+  assert.ok(!JSON.stringify(a).includes('PCS'),'no automatic cell export');
+  const c=a.controls.find(x=>x.kind==='gridrow');
+  const args={kind:'unit.read',targetSite,controlId:c.id,pageToken:a.pageToken};
+  const good=await f.operate(args);
+  assert.equal(good.code,'UNIT_ROW_READ');
+  assert.equal(good.unit.code,'PCS');
+  assert.equal(good.unit.name,'Cái');
+  assert.equal(row.clicked,0);
+  assert.equal((await f.operate({...args,pageToken:'0'.repeat(24)})).code,'PAGE_CHANGED');
+  name.opacity='0';
+  assert.equal((await f.operate(args)).code,'VALUE_REJECTED');
+  name.opacity='1';name.innerText='test@example.com';
+  assert.equal((await f.operate(args)).code,'VALUE_REJECTED');
+  name.innerText='Cái';table.id='gridMD_00_OTHER';
+  a=await f.operate({kind:'controls',targetSite});
+  assert.equal((await f.operate({...args,pageToken:a.pageToken,controlId:a.controls.find(x=>x.kind==='gridrow').id})).code,'ACTION_BLOCKED');
+});

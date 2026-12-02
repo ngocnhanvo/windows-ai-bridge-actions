@@ -8,7 +8,7 @@ const SAFE_SITE = /^[a-z0-9.:/\-]{1,200}$/;
 const SAFE_CONTROL = /^c(?:[0-9]|[1-4][0-9])$/;
 const SAFE_PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const SAFE_TOOL = /^[a-z][a-z0-9-]{2,31}$/;
-const ACTIONS = new Set(['ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.click', 'browser.fill', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
+const ACTIONS = new Set(['ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.click', 'browser.fill', 'browser.unit.read', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
 const MAX_TTL_MS = 15 * 60 * 1000;
 export function parseExcelRange(value) {
   if (typeof value !== 'string' || value.length > 25) throw new Error('BAD_EXCEL_RANGE');
@@ -53,7 +53,7 @@ export function parseCommand(body) {
   } else if (Object.hasOwn(command, 'toolId')) throw new Error('TOOL_NOT_APPLICABLE');
   if (command.action === 'browser.site.block' || command.action === 'browser.site.unblock') {
     if (!SAFE_SITE.test(command.site ?? '')) throw new Error('BAD_SITE_PATTERN');
-  } else if (['browser.active','browser.controls','browser.click','browser.fill'].includes(command.action)) {
+  } else if (['browser.active','browser.controls','browser.click','browser.fill','browser.unit.read'].includes(command.action)) {
     // Optional target filter: the user can name AncoTrading without registering
     // every future app. Without a matching tab, read nothing else.
     if (command.action !== 'browser.active' && !Object.hasOwn(command,'site')) throw new Error('SITE_REQUIRED');
@@ -67,7 +67,9 @@ export function parseCommand(body) {
       } catch { throw new Error('BAD_TARGET_SITE'); }
     }
   } else if (Object.hasOwn(command, 'site')) throw new Error('SITE_NOT_APPLICABLE');
-  if (['browser.click','browser.fill'].includes(command.action)) {
+  if(command.action==='browser.unit.read' && command.site!=='http://localhost/anco1/')
+    throw new Error('BAD_TARGET_SITE');
+  if (['browser.click','browser.fill','browser.unit.read'].includes(command.action)) {
     if (!SAFE_CONTROL.test(command.controlId ?? '')) throw new Error('BAD_CONTROL_ID');
     if (!SAFE_PAGE_TOKEN.test(command.pageToken ?? '')) throw new Error('BAD_PAGE_TOKEN');
   } else if (Object.hasOwn(command,'controlId') || Object.hasOwn(command,'pageToken'))

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "27eb6cd2ccf679320509632e1d54b4ea0c7d221a",
+  "originCommit": "3e8f9cf196f5ac4d3a6fe10a373e91940d1cf5a2",
   "note": "Audited publicly shareable Bridge source snapshot. No user config, control Issue data, or private Git history.",
   "files": [
     {
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "1babab42401b95eef4dc5fc6db7199a98af1e1a5"
+      "sha1": "a6831c8427341de689398b826fbfcf65e9185768"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "e91329db35c34118201fb8845b90c4d3cbe87ca7"
+      "sha1": "c788a4a1618034491341920fe5a564616a138471"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "1fe601c745706f171906dd09d6b9552737de1c67"
+      "sha1": "94fc8b25224b64329874c76cbd4eaf6a3094ffb8"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -82,7 +82,7 @@
     },
     {
       "path": "src/active-tab-relay.mjs",
-      "sha1": "8e9ddb5814e97c5ecd0c25ca127ee96094150117"
+      "sha1": "2ec2c7060fcaae8a1729f7d4a0224a827aad10d4"
     },
     {
       "path": "src/agent.mjs",
@@ -90,7 +90,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "b053c17a1e990d34708b5fa9e16bcc5aa17f81fe"
+      "sha1": "a13a02745825918fc8bad07e39e0228dfa8216c4"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -118,7 +118,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "9ea5b56350beff80fe3a2bc74342097e4b037520"
+      "sha1": "92c74250e641da8090d15b4c1651e94602d3e4f1"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -130,7 +130,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "3862a3907a1f4a586911b94a63f6ba55d9c29dec"
+      "sha1": "981fbaacb0ff4fc01e64db7c54c74bb05624019d"
     },
     {
       "path": "src/public-tools.mjs",
@@ -166,7 +166,7 @@
     },
     {
       "path": "tests/browser-controls.test.mjs",
-      "sha1": "eb51d3f2912afdd83ec9df372345a3566b8dcdf5"
+      "sha1": "2bbf34f78713e6ab0c395e4822dc69330dbc27fd"
     },
     {
       "path": "tests/browser-inspect.test.mjs",
@@ -186,7 +186,7 @@
     },
     {
       "path": "tests/extension-controls-dom.test.mjs",
-      "sha1": "656a302248200b3c6e1d642fba57ad1e4beda0c1"
+      "sha1": "6ee81e30decbf2470de7422d513bdea0903ab109"
     },
     {
       "path": "tests/no-llm-api.test.mjs",

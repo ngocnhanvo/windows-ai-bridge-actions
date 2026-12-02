@@ -189,7 +189,7 @@ export class ActiveTabRelay {
   }
 
   requestControl(command) {
-    if(!['browser.controls','browser.click','browser.fill'].includes(command?.action) ||
+    if(!['browser.controls','browser.click','browser.fill','browser.unit.read'].includes(command?.action) ||
        typeof command?.site!=='string')
       return Promise.resolve({status:'denied',result:{code:'INVALID_CONTROL_REQUEST'}});
     if(!this.server)return Promise.resolve({status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}});

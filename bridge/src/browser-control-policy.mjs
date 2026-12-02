@@ -49,6 +49,19 @@ export function sanitizeBrowserControlResult(raw, config, command) {
       note:'Control labels only, no input values or passwords; IDs are valid for this exact page snapshot'
     }};
   }
+  if(command.action==='browser.unit.read'){
+    const unit=raw.unit;
+    if(command.site!=='http://localhost/anco1/' || url.origin!=='http://localhost' ||
+       url.pathname.toLowerCase()!=='/anco1/mainpage.aspx' || raw.code!=='UNIT_ROW_READ' ||
+       raw.controlId!==command.controlId || !unit || typeof unit.code!=='string' ||
+       !/^[A-Za-z0-9_.-]{1,12}$/.test(unit.code) || /\d{6,}/.test(unit.code) || typeof unit.name!=='string' ||
+       !/^[\p{L}\p{M}0-9 ()²³./-]{1,40}$/u.test(unit.name) ||
+       /\d{6,}|(?:https?|www\.)/i.test(unit.name))
+      return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};
+    return {status:'ok',result:{code:'UNIT_ROW_READ',browser:raw.browser,origin:url.origin,
+      path,controlId:command.controlId,unit:{code:unit.code,name:unit.name},
+      note:'Explicit read of one unit dictionary row only; no hidden fields or record ID'}};
+  }
   const expected = command.action==='browser.click'?'CONTROL_CLICKED':'FIELD_FILLED';
   if(raw.code!==expected || raw.controlId!==command.controlId)
     return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};

@@ -14,7 +14,7 @@ export async function execute(command, config, { activeTabRelay } = {}) {
   if (stale) return { status: 'denied', result: { code: stale } };
   if (command.action === 'ping') return { status: 'ok', result: { message: 'pong', protocol: 1 } };
   if (command.action === 'capabilities') return { status: 'ok',
-    result: { protocol: 1, mode: 'scoped-browser-controls', approvedPublicTools: approvedToolNames(), actions: ['ping', 'capabilities', 'agent.status', 'tool.install', 'tool.status', 'desktop.block', 'desktop.unblock', 'browser.site.block', 'browser.site.unblock', ...(config.browserBridge?.enabled !== false ? ['browser.active','browser.controls','browser.click','browser.fill','browser.setup','browser.bridge.status','browser.extension.reload','browser.chrome.open-extensions'] : []), ...(config.updates?.enabled ? ['agent.update'] : []), ...(config.browser.enabled ? ['browser.observe', ...(Object.values(config.browser.apps).some(app => app.exposeUiLabels) ? ['browser.inspect'] : [])] : []), ...(config.desktop?.enabled ? ['desktop.active','desktop.excel.open','desktop.excel.inspect','desktop.excel.read','desktop.excel.selftest'] : [])],
+    result: { protocol: 1, mode: 'scoped-browser-controls', approvedPublicTools: approvedToolNames(), actions: ['ping', 'capabilities', 'agent.status', 'tool.install', 'tool.status', 'desktop.block', 'desktop.unblock', 'browser.site.block', 'browser.site.unblock', ...(config.browserBridge?.enabled !== false ? ['browser.active','browser.controls','browser.click','browser.fill','browser.unit.read','browser.setup','browser.bridge.status','browser.extension.reload','browser.chrome.open-extensions'] : []), ...(config.updates?.enabled ? ['agent.update'] : []), ...(config.browser.enabled ? ['browser.observe', ...(Object.values(config.browser.apps).some(app => app.exposeUiLabels) ? ['browser.inspect'] : [])] : []), ...(config.desktop?.enabled ? ['desktop.active','desktop.excel.open','desktop.excel.inspect','desktop.excel.read','desktop.excel.selftest'] : [])],
       apps: config.browser.enabled ? Object.keys(config.browser.apps) : [] } };
   if (command.action === 'agent.status') {
     const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -59,7 +59,7 @@ export async function execute(command, config, { activeTabRelay } = {}) {
       return {status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}};
     return activeTabRelay.requestSnapshot(command.site ?? null);
   }
-  if (['browser.controls','browser.click','browser.fill'].includes(command.action)) {
+  if (['browser.controls','browser.click','browser.fill','browser.unit.read'].includes(command.action)) {
     if (config.browserBridge?.enabled === false)
       return {status:'denied',result:{code:'BROWSER_BRIDGE_DISABLED'}};
     if(!activeTabRelay)

@@ -461,7 +461,7 @@ async function operateControls(task) {
     status:'ok',url:safeUrl(),pageToken,
     controls:controls.map(({id,kind,label})=>({id,kind,label}))
   };
-  if(!['click','fill'].includes(task.kind) || task.pageToken!==pageToken)
+  if(!['click','fill','unit.read'].includes(task.kind) || task.pageToken!==pageToken)
     return {status:'unavailable',code:'PAGE_CHANGED',url:safeUrl()};
 
   // After the asynchronous digest, verify every descriptor still matches the
@@ -476,6 +476,31 @@ async function operateControls(task) {
   const el=chosen.el;
   if(!visible(el))return {status:'unavailable',code:'CONTROL_NOT_ACTIONABLE',url:safeUrl()};
   const beforeUrl=safeUrl();
+
+  if(task.kind==='unit.read'){
+    // Explicit one-row read of two reviewed visible dictionary columns.
+    const table=el.closest('table.ui-jqgrid-btable');
+    const id='gridMD_00_DVTJQGS';
+    if(!anco1Scope() || chosen.kind!=='gridrow' || !el.matches('tr.jqgrow') ||
+       table?.id!==id || !visible(table))return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+    const box=table.closest('.ui-jqgrid');
+    if(box?.id!=='gbox_'+id || box.querySelector('#'+id)!==table ||
+       !pagerState(box.querySelector('#pager'+id)))
+      return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+    function cell(column){
+      const cells=Array.from(el.querySelectorAll('td[aria-describedby="'+id+'_'+column+'"]'));
+      if(cells.length!==1 || cells[0].closest('tr.jqgrow')!==el || !visible(cells[0]) ||
+         cells[0].querySelector('input,textarea,select,button,a,[contenteditable]'))return null;
+      return String(cells[0].innerText||'').trim();
+    }
+    const code=cell('dvt_sp.ma_edi'), name=cell('dvt_sp.ten_dvt');
+    if(!code || !/^[A-Za-z0-9_.-]{1,12}$/.test(code) || /\d{6,}/.test(code) || !name ||
+       !/^[\p{L}\p{M}0-9 ()²³./-]{1,40}$/u.test(name) ||
+       /\d{6,}|(?:https?|www\.)/i.test(name))
+      return {status:'unavailable',code:'VALUE_REJECTED',url:beforeUrl};
+    return {status:'ok',code:'UNIT_ROW_READ',controlId:task.controlId,url:beforeUrl,
+      unit:{code,name}};
+  }
 
   if(task.kind==='click'){
     if(chosen.kind==='gridpager'){
@@ -651,7 +676,7 @@ async function poll() {
       return;
     }
     if(job && /^[a-f0-9]{32}$/.test(job.id??'')) {
-      const data=job.kind && ['controls','click','fill'].includes(job.kind)
+      const data=job.kind && ['controls','click','fill','unit.read'].includes(job.kind)
         ? await readControlJob(job) : await readSnapshot(job);
       await api('/v1/result',{
         method:'POST',headers:{'Content-Type':'application/json'},

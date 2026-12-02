@@ -154,3 +154,20 @@ test('pager metadata is restricted to reviewed Anco1 grids and numeric labels',(
   const other=sanitizeBrowserControlResult({...raw,url:site+'Default-Security.aspx'},cfg,command('browser.controls'));
   assert.equal(other.result.controls.length,0);
 });
+
+test('unit read is explicit, scoped to localhost Anco1, and exports only validated dictionary fields',()=>{
+  const local='http://localhost/anco1/';
+  const cmd={...command('browser.unit.read'),site:local,controlId:'c1',pageToken:token};
+  assert.deepEqual(parseCommand(formatCommand(cmd)),cmd);
+  assert.throws(()=>parseCommand(formatCommand({...cmd,site})),/BAD_TARGET_SITE/);
+  assert.throws(()=>parseCommand(formatCommand({...cmd,controlId:undefined})));
+  assert.throws(()=>parseCommand(formatCommand({...cmd,selector:'td'})),/UNKNOWN_FIELD/);
+  const cfg={...config,browserBridge:{...config.browserBridge,deniedSites:[]}};
+  const raw={browser:'chrome',status:'ok',url:local+'MainPage.aspx',code:'UNIT_ROW_READ',
+    controlId:'c1',unit:{code:'PCS',name:'Cái',private:'PRIVATE'},private:'PRIVATE'};
+  const result=sanitizeBrowserControlResult(raw,cfg,cmd);
+  assert.equal(result.status,'ok');
+  assert.deepEqual(result.result.unit,{code:'PCS',name:'Cái'});
+  assert.ok(!JSON.stringify(result).includes('PRIVATE'));
+  assert.equal(sanitizeBrowserControlResult({...raw,unit:{code:'PCS',name:'a@b.com'}},cfg,cmd).status,'error');
+});
