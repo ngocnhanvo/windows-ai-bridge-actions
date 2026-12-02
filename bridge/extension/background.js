@@ -275,7 +275,47 @@ async function operateControls(task) {
     }
     return null;
   }
+
+  // Discover the server-generated ad_case icons generically. Never evaluate
+  // arbitrary onclick text; allow only reviewed dialog openers and refresh.
+  const footerSelector='span.img_btnmacdinh[onclick][title],img.img_btnmacdinh[onclick][title]';
+  function ancoFooter(el){
+    if(!anco1Scope() || !el?.matches?.(footerSelector) ||
+       !el.closest('.div-left-mouse') ||
+       el.closest('.ui-dialog,#div_chuotphai'))return null;
+    const title=String(el.getAttribute('title')||'').replace(/\s+/g,' ').trim();
+    const handler=String(el.getAttribute('onclick')||'').trim();
+    const id=String(el.id||'');
+    if(!title||title.length>100 || !/^img_btn[A-Za-z0-9_]{1,100}$/.test(id) ||
+       !handler||handler.length>512)return null;
+    const disabled=el.classList?.contains('case_disable')||el.classList?.contains('case_hidden')||
+       el.classList?.contains('ui-state-disabled')||el.getAttribute('aria-disabled')==='true'||
+       !!el.closest('.case_disable,.case_hidden,.ui-state-disabled,[aria-disabled="true"]');
+    const args=/^([A-Za-z_][A-Za-z0-9_]*)\(\s*tengrid([012])\s*,\s*(null|id_parent[012])\s*,\s*'([A-Za-z0-9_]{1,100})'\s*,\s*Form_infor([012])\s*,\s*Model_infor([012])\s*,\s*load_stt([012])\s*\)\s*;?$/.exec(handler);
+    const refresh=/^click_refresh\(\s*tengrid([012])\s*\)\s*;?$/.exec(handler);
+    let allowed=false;
+    if(args && args[2]===args[5]&&args[2]===args[6]&&args[2]===args[7]&&
+       (args[3]==='null'||args[3]==='id_parent'+args[2])&&id==='img_btn'+args[4]){
+      const reviewed={
+        CA01XacNhanVCNB_MD00PVCNoiBoPDN:'gridMD_00_PVCNoiBo_PDN',
+        CA_01_XuLyVanChuyen:'gridMD_00_PVCNoiBo'
+      };
+      const gridId=reviewed[args[1]];
+      if(gridId&&args[2]==='0'){
+        const grid=document.querySelector('#'+gridId);
+        const picked=grid?.querySelectorAll('tr.jqgrow.ui-state-highlight,tr.jqgrow[aria-selected="true"]');
+        allowed=!!(grid?.matches('table.ui-jqgrid-btable')&&visible(grid)&&
+          picked?.length===1&&visible(picked[0])&&picked[0].closest('table.ui-jqgrid-btable')===grid&&
+          !Array.from(document.querySelectorAll('.ui-dialog')).some(visible));
+      }
+    }
+    if(refresh&&id==='img_btnrefresh')allowed=true;
+    return {title,handler,id,disabled:!!disabled,allowed:!!allowed};
+  }
+
   function label(el) {
+    const footer=ancoFooter(el);
+    if(footer)return footer.title+(footer.disabled?' [disabled]':footer.allowed?' [open]':' [review required]');
     const page=pagerState(el);
     if(page)return page.gridId+' page '+page.page+'/'+page.total;
     const step=pagerButton(el);
@@ -356,6 +396,7 @@ async function operateControls(task) {
        visible(cell) && visible(row) && visible(table));
   }
   function kind(el){
+    if(ancoFooter(el))return 'gridfooter';
     if(isPrintToolbar(el))return 'printmenu';
     if(isPrintChoice(el))return 'printchoice';
     if(el.matches?.('input.cbox[type="checkbox"]') &&
@@ -377,7 +418,7 @@ async function operateControls(task) {
     return null;
   }
   function collect() {
-    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
+    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"],.div-left-mouse span.img_btnmacdinh[onclick][title],.div-left-mouse img.img_btnmacdinh[onclick][title]'))
       .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
     // Reserve a few controls for live jqGrid structure and safe row selection,
     // while keeping the existing 2-stage ribbon and detail tabs accessible.
@@ -422,7 +463,7 @@ async function operateControls(task) {
     // Give the print dialog and its radio choices precedence over numerous
     // jqGrid filter fields, without hiding the top-level ribbon navigation.
     const featured=ordinary.filter(x =>
-      x.kind==='printmenu' || x.kind==='printchoice' ||
+      x.kind==='gridfooter' || x.kind==='printmenu' || x.kind==='printchoice' ||
       (x.kind==='button' && String(label(x.el)).trim()==='In' &&
        !!x.el.closest?.('.ui-dialog')?.querySelector?.(
          '#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon')));
@@ -441,6 +482,7 @@ async function operateControls(task) {
         const name=String(label(el)).replace(/\s+/g,' ').trim().slice(0,96);
         let href='';
         if(x.kind==='module')href=moduleUrl(el)||'invalid';
+        if(x.kind==='gridfooter')href=ancoFooter(el)?.handler||'invalid';
         if(x.kind==='link') {
           try {
             const u=new URL(el.getAttribute('href'),document.baseURI);
@@ -602,6 +644,13 @@ async function operateControls(task) {
   }
 
   if(task.kind==='click'){
+    if(chosen.kind==='gridfooter'){
+      const footer=ancoFooter(el);
+      if(!footer||footer.disabled||!footer.allowed)
+        return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+      el.click();
+      return {status:'ok',code:'CONTROL_CLICKED',controlId:task.controlId,url:beforeUrl};
+    }
     if(chosen.kind==='gridpager'){
       if(!pagerButton(el))return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
       el.click();

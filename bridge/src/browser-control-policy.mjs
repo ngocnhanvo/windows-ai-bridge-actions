@@ -9,7 +9,7 @@ const ERROR_CODES = new Set([
   'GRID_STRUCTURE','GRID_CHANGED','GRID_COLUMN_BLOCKED','GRID_RANGE',
   ...['CODE','NAME'].flatMap(field=>['FILTER','ALIAS','CELL','HIDDEN','EDITOR','FORMAT'].map(reason=>'UNIT_'+field+'_'+reason))
 ]);
-const CONTROL_KINDS = new Set(['link','button','module','field','gridinfo','gridrow','gridcheck','gridpage','gridpager']);
+const CONTROL_KINDS = new Set(['link','button','module','field','gridinfo','gridrow','gridcheck','gridpage','gridpager','gridfooter']);
 const PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const CONTROL_ID = /^c(?:[0-9]|[1-4][0-9])$/;
 const MAX_CONTROLS = 50;
@@ -59,6 +59,7 @@ export function sanitizeBrowserControlResult(raw, config, command) {
       item && typeof item==='object' && CONTROL_ID.test(item.id??'') &&
       CONTROL_KINDS.has(item.kind) &&
       typeof item.label==='string' &&
+      (item.kind!=='gridfooter'||(url.origin==='http://localhost'&&url.pathname.toLowerCase()==='/anco1/mainpage.aspx'&&site.pathname.toLowerCase()==='/anco1/')) &&
       (!['gridpage','gridpager'].includes(item.kind) ||
         (url.origin==='http://localhost' && url.pathname.toLowerCase()==='/anco1/mainpage.aspx' &&
          site.pathname.toLowerCase()==='/anco1/' &&

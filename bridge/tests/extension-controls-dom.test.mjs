@@ -532,3 +532,36 @@ test('generic Anco1 grid reader discovers novel schema, reads range and selected
   const changed=await f.operate({...args});
   assert.ok(['PAGE_CHANGED','GRID_CHANGED'].includes(changed.code));
 });
+
+test('Anco1 discovers generic case footer and blocks unreviewed execution',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  const container=new f.FakeElement('div');
+  const make=(id,title,handler,disabled=false)=>{
+    const el=new f.FakeElement('span',{id,title,onclick:handler});
+    el.matches=s=>s==='span.img_btnmacdinh[onclick][title],img.img_btnmacdinh[onclick][title]';
+    el.closest=s=>s==='.div-left-mouse'?container:null;
+    el.classList={contains:k=>disabled&&k==='case_disable'};
+    return el;
+  };
+  const refresh=make('img_btnrefresh','Làm mới dữ liệu','click_refresh(tengrid0)');
+  const custom=make('img_btnCA_UNKNOWN','Nghiệp vụ mới',"CA_UNKNOWN(tengrid0,null,'CA_UNKNOWN',Form_infor0,Model_infor0,load_stt0)");
+  const injected=make('img_btnrefresh','Làm mới dữ liệu','click_refresh(tengrid0);steal()');
+  const disabled=make('img_btnCA_OTHER','Hiệu lực',"CA_OTHER(tengrid0,null,'CA_OTHER',Form_infor0,Model_infor0,load_stt0)",true);
+  f.nodes.push(refresh,custom,injected,disabled);
+  const list=await f.operate({kind:'controls',targetSite});
+  const footers=list.controls.filter(x=>x.kind==='gridfooter');
+  assert.equal(footers.length,4);
+  assert.match(footers[0].label,/\[open\]$/);
+  assert.match(footers[1].label,/\[review required\]$/);
+  assert.match(footers[3].label,/\[disabled\]$/);
+  for(let i=0;i<footers.length;i++){
+    const result=await f.operate({kind:'click',targetSite,pageToken:list.pageToken,controlId:footers[i].id});
+    assert.equal(result.code,i===0?'CONTROL_CLICKED':'ACTION_BLOCKED');
+  }
+  assert.equal(refresh.clicked,1);
+  assert.equal(custom.clicked+injected.clicked+disabled.clicked,0);
+  refresh.attributes.onclick='click_refresh(tengrid0);other()';
+  const stale=await f.operate({kind:'click',targetSite,pageToken:list.pageToken,controlId:footers[0].id});
+  assert.equal(stale.code,'PAGE_CHANGED');
+});
