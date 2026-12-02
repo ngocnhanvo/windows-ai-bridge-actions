@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Windows AI Bridge — Active Tab",
   "short_name": "WAB Active Tab",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "description": "Generic scoped Anco1 jqGrid schema and bounded cell reads.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzT6D3I0hR9U+DO1GftN6VXGSUeM5OPeFWO6uEfjzt+X9c/u9aIsTY3ruJtzFdI9rBanRm6RjiB35V1uZi4BfAr2MCLe1I4VTwcUpHFFqJURl75J9c0eaEPI0MTrGbKsa92PsAie84oyHIUrnQ1lbW3zZE6HUap/4zFNreCQGBQZWMhqdD8AJJFGi11r5GdH3bY5kMQYyLyQDeTo/01CdHzJGb628JFvmw9MWBH7Nvih+RbL4HhIGExxmqi/TbBhgBwQAbIzryWVPYNBSFsz3FxeUTVI6d9HCHHR3ZHxMpMpV1TzrkmRrXBxorjRSrq5LGTyH/sch2V8U6DiH60SnBQIDAQAB",
   "minimum_chrome_version": "120",

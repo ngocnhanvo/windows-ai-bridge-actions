@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "1c06bc498bbec073ebc501404afe32aa435328cc",
-  "note": "Reviewed Bridge v0.7.6 source snapshot. Transfer gate fails closed when localhost IIS cannot be verified. No user configuration, control Issue records, or credentials.",
+  "originCommit": "6a626b66b8876cf32e930d0334c555c0ba8b0c15",
+  "note": "Audited Bridge v0.7.7 source snapshot; localhost listener family diagnostics only. No credentials, process command lines or user data.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -14,7 +14,7 @@
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "67f317024fe5fff5787e02de285705bad8086b13"
+      "sha1": "6ed73392e185a42ed029576dbc8e71d9d29e7b5f"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "f4e6f217b4ef5d5b805e6fd4a79b6ade35fa3140"
+      "sha1": "ba2b72dbe66097119156f943da2bbe621ada2c12"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -42,7 +42,7 @@
     },
     {
       "path": "scripts/Inspect-Anco1TestTransfer.ps1",
-      "sha1": "0fdc4db372e429e379ca310568916e04660511d2"
+      "sha1": "3b79173e2fdf97c0fe92b906ac6f9f6673e03e1a"
     },
     {
       "path": "scripts/Install-Agent.ps1",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/anco1-transfer.mjs",
-      "sha1": "8b0d94090dea0d15091b3bc71f0a112a74472e2c"
+      "sha1": "79979445d3e2f20bb77d453070c17cbd8a047ff3"
     },
     {
       "path": "src/browser-control-policy.mjs",

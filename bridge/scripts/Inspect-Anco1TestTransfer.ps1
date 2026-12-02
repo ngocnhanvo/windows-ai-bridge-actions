@@ -21,7 +21,32 @@ try {
         $port80 = @($all | Where-Object {
             @($_.Bindings | Where-Object { $_.Protocol -eq 'http' -and $_.BindingInformation -match ':80:' }).Count -gt 0
         })
-        if ($port80.Count -eq 0) { Fail 'IIS_NO_PORT_80'; return }
+        if ($port80.Count -eq 0) {
+            # Report only a fixed process family, never paths, CLI arguments or port mappings.
+            try {
+                $listeners=@(Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction Stop)
+                $pids=@($listeners | Select-Object -ExpandProperty OwningProcess -Unique)
+                if ($pids.Count -eq 0) { Fail 'LOCAL_HTTP_NO_LISTENER'; return }
+                if ($pids.Count -ne 1) { Fail 'LOCAL_HTTP_MULTIPLE'; return }
+                $pidNumber=[int]$pids[0]
+                if ($pidNumber -eq 4) { Fail 'LOCAL_HTTP_HTTP_SYS'; return }
+                $process=(Get-Process -Id $pidNumber -ErrorAction Stop).ProcessName.ToLowerInvariant()
+                $class=@{
+                    'iisexpress'='IIS_EXPRESS'
+                    'w3wp'='IIS_WORKER'
+                    'httpd'='APACHE'
+                    'nginx'='NGINX'
+                    'caddy'='CADDY'
+                    'node'='NODE'
+                    'dotnet'='DOTNET'
+                    'php'='PHP'
+                    'python'='PYTHON'
+                }
+                if ($class.ContainsKey($process)) { Fail ('LOCAL_HTTP_'+$class[$process]); return }
+                Fail 'LOCAL_HTTP_OTHER'
+                return
+            } catch { Fail 'LOCAL_HTTP_UNAVAILABLE'; return }
+        }
         Fail 'IIS_BINDING_UNVERIFIED'
         return
     }
