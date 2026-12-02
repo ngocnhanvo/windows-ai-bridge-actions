@@ -1,0 +1,521 @@
+// MV3 service worker. No LLM calls and no browser cookies/auth APIs.
+// Reads only the selected existing tab AFTER Windows Agent requests browser.active.
+// Chrome may sleep the worker: a 30-second alarm restarts its polling.
+const ENDPOINT = 'http://127.0.0.1:17761';
+const chromeOrEdge = navigator.userAgent.includes('Edg/') ? 'msedge' : 'chrome';
+const sessionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), n=>n.toString(16).padStart(2,'0')).join('');
+let token = null;
+let processing = false;
+let timer = null;
+const BAD_SCHEMES = ['chrome:', 'edge:', 'chrome-extension:', 'about:', 'file:', 'data:', 'javascript:'];
+const ASSISTANT_DOMAINS = new Set(['chatgpt.com','chat.openai.com']);
+
+function headers(authorized = true) {
+  return {
+    'X-WAB-Client':'v1',
+    'X-WAB-Browser':chromeOrEdge,
+    'X-WAB-Session':sessionId,
+    'X-WAB-Features':'target-site-v1,controls-v1',
+    ...(authorized && token ? {'X-WAB-Token':token} : {})
+  };
+}
+
+async function api(path,options = {}, retried=false) {
+  const isConnect=path==='/v1/connect';
+  const response=await fetch(ENDPOINT+path,{
+    ...options,
+    mode:'cors',
+    credentials:'omit',
+    cache:'no-store',
+    headers:{...headers(!isConnect),...(options.headers||{})},
+    signal:AbortSignal.timeout(7000)
+  });
+  if(response.status===403 && !isConnect && !retried){
+    token=null;
+    await connect();
+    return api(path,options,true);
+  }
+  if(!response.ok) throw new Error('RELAY_'+response.status);
+  return await response.json();
+}
+
+async function connect() {
+  const response=await api('/v1/connect');
+  if(!/^[a-f0-9]{64}$/.test(response.token??'')) throw new Error('INVALID_LOCAL_BRIDGE');
+  token=response.token;
+}
+
+function assistantTab(tab) {
+  try {return ASSISTANT_DOMAINS.has(new URL(tab.url).hostname.toLowerCase());}
+  catch{return false;}
+}
+function availableTab(tab) {
+  if(!tab || !Number.isInteger(tab.id)) return false;
+  try {
+    const url=new URL(tab.url);
+    return (url.protocol==='http:'||url.protocol==='https:') && !BAD_SCHEMES.includes(url.protocol);
+  } catch {return false;}
+}
+
+function matchesTarget(urlText,targetSite){
+  if(typeof targetSite!=='string'||!/^https?:\/\//.test(targetSite)||!targetSite.endsWith('/'))return false;
+  try {
+    const url=new URL(urlText);
+    const target=new URL(targetSite);
+    return url.origin===target.origin && url.pathname.startsWith(target.pathname);
+  } catch {return false;}
+}
+
+async function getTargetTab(targetSite=null) {
+  if(targetSite){
+    // Strict task-specific selection: never substitute another open website.
+    const all=await chrome.tabs.query({});
+    const found=all.filter(tab=>availableTab(tab)&&matchesTarget(tab.url,targetSite));
+    found.sort((a,b)=>(b.active?1:0)-(a.active?1:0)||(b.lastAccessed||0)-(a.lastAccessed||0));
+    return found[0]||null;
+  }
+  // Optional one-time "pin" in the extension popup makes navigation predictable
+  // when the user switches to ChatGPT to issue a command.
+  const saved=await chrome.storage.local.get(['pinnedTabId']);
+  if(Number.isInteger(saved.pinnedTabId)) {
+    try {
+      const pinned=await chrome.tabs.get(saved.pinnedTabId);
+      if(availableTab(pinned)) return pinned;
+    } catch {}
+    await chrome.storage.local.remove('pinnedTabId');
+  }
+  const active=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+  if(availableTab(active[0]) && !assistantTab(active[0])) return active[0];
+  const session=await chrome.storage.session.get('lastWorkTabId');
+  if(Number.isInteger(session.lastWorkTabId)){
+    try{
+      const previous=await chrome.tabs.get(session.lastWorkTabId);
+      if(availableTab(previous) && !assistantTab(previous)) return previous;
+    } catch {}
+  }
+  // Do not inspect an arbitrary other tab just because it was recently used.
+  // A request without a target uses only the active, pinned or last work tab.
+  return null;
+}
+
+function isSiteDenied(urlText, deniedSites) {
+  let url;
+  try {url=new URL(urlText);}catch{return true;}
+  if(!['http:','https:'].includes(url.protocol))return true;
+  return (deniedSites||[]).some(item=>{
+    if(typeof item!=='string')return false;
+    if(item.includes('://'))return url.href.startsWith(item);
+    return url.hostname===item || url.host===item || url.hostname.endsWith('.'+item);
+  });
+}
+
+function inspectPage() {
+  // Runs in the isolated extension content-script world. No page JavaScript,
+  // cookies, localStorage, HTTP requests, arbitrary selectors or form values.
+  function visible(el) {
+    if(el.closest('[type="password"], [autocomplete="one-time-code"]'))return false;
+    const style=getComputedStyle(el);
+    return style.display!=='none'&&style.visibility!=='hidden'&&el.getClientRects().length>0;
+  }
+  function label(el){
+    if(el instanceof HTMLInputElement){
+      if(!['button','submit'].includes(el.type))return '';
+      return el.value || '';
+    }
+    return el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || '';
+  }
+  function collect(selector) {
+    return Array.from(document.querySelectorAll(selector))
+      .filter(visible).slice(0,30).map(el=>String(label(el)).slice(0,96));
+  }
+  const count=(selector)=>Math.min(document.querySelectorAll(selector).length,10000);
+  return {
+    url:location.origin+location.pathname,
+    elements:{
+      buttons:count('button, input[type=button], input[type=submit], [role="button"]'),
+      inputs:count('input, textarea, select'),
+      tables:count('table'),
+      links:count('a[href]')
+    },
+    ui:{
+      navigation:collect('nav a, nav button, [role="navigation"] a, [role="menuitem"], .navbar a, .sidebar a'),
+      actions:collect('button, [role="button"], input[type="button"], input[type="submit"]')
+    }
+  };
+}
+
+
+/**
+ * A single isolated-world, page-scoped operation. No arbitrary JavaScript,
+ * CSS selectors, URLs, cookie reads, or page text is accepted from GitHub.
+ * The caller must first obtain the exact pageToken and controlId by
+ * browser.controls. We rescan before acting to avoid stale-index clicks.
+ */
+async function operateControls(task) {
+  const MAX=50;
+  const safeUrl=()=>location.origin+location.pathname;
+  const origin=location.origin;
+  const site=String(task.targetSite||'');
+  let desired;
+  try {
+    desired=new URL(site);
+    if(!['http:','https:'].includes(desired.protocol) ||
+       desired.origin!==origin || !location.pathname.startsWith(desired.pathname))
+      return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',url:safeUrl()};
+  }catch{return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',url:safeUrl()};}
+
+  // AncoTrading legacy ribbon menu B is a div.items, not a link or a button.
+  // Match the exact server-rendered add_tab(name,url) navigation pattern.
+  // Never accept arbitrary inline onclick JavaScript as a control.
+  function moduleUrl(el) {
+    if(!el.matches?.('#ribbon .tab-content .items[onclick]'))return null;
+    const handler=String(el.getAttribute('onclick')||'').trim();
+    const parsed=/^add_tab\(\s*'([^']{1,128})'\s*,\s*'([^']{1,300})'\s*\)\s*;?$/.exec(handler);
+    if(!parsed)return null;
+    try {
+      const target=new URL(parsed[2],document.baseURI);
+      if(!['http:','https:'].includes(target.protocol) ||
+         target.origin!==desired.origin || !target.pathname.startsWith(desired.pathname) ||
+         target.username||target.password)return null;
+      return target.origin+target.pathname;
+    }catch{return null;}
+  }
+  function label(el) {
+    // Grid probes reveal only grid IDs, row positions and counts; never row content.
+    if(el.matches?.('input.cbox[type="checkbox"]')){
+      const row=el.closest('tr.jqgrow');
+      const table=row?.closest('table.ui-jqgrid-btable');
+      if(row && table){
+        const position=Array.from(table.querySelectorAll('tr.jqgrow')).indexOf(row)+1;
+        return 'Grid '+(table.id||'unknown')+' checkbox row '+position+
+          (el.checked?' [checked]':' [unchecked]');
+      }
+    }
+    if(el.matches?.('table.ui-jqgrid-btable')){
+      const rows=Array.from(el.querySelectorAll('tr.jqgrow'));
+      const selected=rows.filter(row=>row.classList.contains('ui-state-highlight') ||
+        row.getAttribute('aria-selected')==='true' ||
+        !!row.querySelector('input.cbox:checked')).length;
+      const multi=!!el.closest('.ui-jqgrid')?.querySelector('th[id$="_cb"]');
+      return 'Grid '+(el.id||'unknown')+': '+rows.length+' rows, '+selected+
+        ' selected, multiselect '+(multi?'yes':'no');
+    }
+    if(el.matches?.('tr.jqgrow')){
+      const table=el.closest('table.ui-jqgrid-btable');
+      const rowNumber=table?Array.from(table.querySelectorAll('tr.jqgrow')).indexOf(el)+1:0;
+      const selected=el.classList.contains('ui-state-highlight') ||
+        el.getAttribute('aria-selected')==='true' || !!el.querySelector('input.cbox:checked');
+      return 'Grid '+(table?.id||'unknown')+' row '+rowNumber+
+        (selected?' [selected]':'');
+    }
+    if(moduleUrl(el)){
+      const name=el.querySelector?.('.name span');
+      if(name)return String(name.innerText||name.textContent||'');
+    }
+    if(el instanceof HTMLInputElement && ['button','submit','reset'].includes(el.type))
+      return String(el.value||el.getAttribute('aria-label')||'');
+    const attr=el.getAttribute('aria-label')||el.getAttribute('title')||
+      el.getAttribute('placeholder')||'';
+    if(attr)return String(attr);
+    if(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ||
+       el instanceof HTMLSelectElement){
+      const explicit=el.id ? document.querySelector('label[for="'+CSS.escape(el.id)+'"]'):null;
+      if(explicit)return explicit.textContent||'';
+      const parent=el.closest('label');
+      if(parent)return parent.textContent||'';
+      return el.name||el.id||el.localName;
+    }
+    return el.innerText||el.textContent||'';
+  }
+  function visible(el) {
+    if(!el?.isConnected || el.closest('[hidden],[inert],[aria-hidden="true"]'))return false;
+    if(el.matches(':disabled'))return false;
+    const r=el.getBoundingClientRect();
+    if(r.width<2||r.height<2)return false;
+    const cs=getComputedStyle(el);
+    return cs.visibility!=='hidden'&&cs.display!=='none'&&cs.opacity!=='0';
+  }
+  function kind(el){
+    if(el.matches?.('input.cbox[type="checkbox"]') &&
+       el.closest('tr.jqgrow')?.closest('table.ui-jqgrid-btable'))return 'gridcheck';
+    if(el.matches?.('table.ui-jqgrid-btable'))return 'gridinfo';
+    if(el.matches?.('tr.jqgrow') && el.closest('table.ui-jqgrid-btable'))return 'gridrow';
+    if(moduleUrl(el))return 'module';
+    if(el instanceof HTMLAnchorElement) {
+      if(!el.hasAttribute('href'))return null;
+      return 'link';
+    }
+    if(el instanceof HTMLButtonElement || el.getAttribute('role')==='button' ||
+       (el instanceof HTMLInputElement && ['button','submit','reset'].includes(el.type)))
+      return 'button';
+    if(el instanceof HTMLTextAreaElement||el instanceof HTMLSelectElement)return 'field';
+    if(el instanceof HTMLInputElement){
+      if(['text','search','number','email','tel','url'].includes(el.type))return 'field';
+    }
+    return null;
+  }
+  function collect() {
+    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick]'))
+      .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
+    // Reserve a few controls for live jqGrid structure and safe row selection,
+    // while keeping the existing 2-stage ribbon and detail tabs accessible.
+    const tables=Array.from(document.querySelectorAll('table.ui-jqgrid-btable'))
+      .filter(el=>el.matches?.('table.ui-jqgrid-btable') &&
+        typeof el.querySelectorAll==='function' && visible(el))
+      .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);
+    const grids=tables.slice(0,3).map(el=>({el,kind:'gridinfo'}));
+    const gridRows=tables.flatMap(table=>Array.from(table.querySelectorAll('tr.jqgrow'))
+      .filter(visible).map(el=>({el,kind:'gridrow'}))).slice(0,5);
+    const gridChecks=tables.flatMap(table=>Array.from(table.querySelectorAll('tr.jqgrow input.cbox[type="checkbox"]'))
+      .filter(visible).filter(el=>el.closest('tr.jqgrow')?.closest('table.ui-jqgrid-btable')===table)
+      .map(el=>({el,kind:'gridcheck'}))).slice(0,3);
+    const entries=grids.length ?
+      [...ordinary.slice(0,37),...grids,...gridRows,...gridChecks,...ordinary.slice(37)].slice(0,MAX) :
+      ordinary.slice(0,MAX);
+    return entries.map((x,i)=>{
+        const el=x.el;
+        const name=String(label(el)).replace(/\s+/g,' ').trim().slice(0,96);
+        let href='';
+        if(x.kind==='module')href=moduleUrl(el)||'invalid';
+        if(x.kind==='link') {
+          try {
+            const u=new URL(el.getAttribute('href'),document.baseURI);
+            href=u.origin+u.pathname;
+          }catch{href='invalid';}
+        }
+        const type=String(el.getAttribute('type')||el.localName).slice(0,32);
+        return {el,kind:x.kind,id:'c'+i,label:name,
+          fingerprint:[x.kind,el.localName,type,el.name||'',el.id||'',name,href].join('|')};
+      });
+  }
+  const controls=collect();
+  const snapshot=JSON.stringify([safeUrl(),controls.map(x=>x.fingerprint)]);
+  const bytes=new TextEncoder().encode(snapshot);
+  const sha=await crypto.subtle.digest('SHA-256',bytes);
+  const pageToken=Array.from(new Uint8Array(sha).slice(0,12),b=>b.toString(16).padStart(2,'0')).join('');
+  if(task.kind==='controls')return {
+    status:'ok',url:safeUrl(),pageToken,
+    controls:controls.map(({id,kind,label})=>({id,kind,label}))
+  };
+  if(!['click','fill'].includes(task.kind) || task.pageToken!==pageToken)
+    return {status:'unavailable',code:'PAGE_CHANGED',url:safeUrl()};
+
+  // After the asynchronous digest, verify every descriptor still matches the
+  // DOM. Dynamic pages must be inspected again rather than acting on old IDs.
+  const refreshed=collect();
+  if(refreshed.length!==controls.length ||
+     refreshed.some((x,i)=>x.fingerprint!==controls[i].fingerprint ||
+       x.el!==controls[i].el))
+    return {status:'unavailable',code:'PAGE_CHANGED',url:safeUrl()};
+  const chosen=controls.find(x=>x.id===task.controlId);
+  if(!chosen)return {status:'unavailable',code:'CONTROL_NOT_FOUND',url:safeUrl()};
+  const el=chosen.el;
+  if(!visible(el))return {status:'unavailable',code:'CONTROL_NOT_ACTIONABLE',url:safeUrl()};
+  const beforeUrl=safeUrl();
+
+  if(task.kind==='click'){
+    if(chosen.kind==='gridcheck'){
+      if(!el.matches('input.cbox[type="checkbox"]') ||
+         !el.closest('tr.jqgrow')?.closest('table.ui-jqgrid-btable'))
+        return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+      el.click();
+      return {status:'ok',code:'CONTROL_CLICKED',controlId:task.controlId,url:beforeUrl};
+    }
+    if(chosen.kind==='gridrow'){
+      // Only a visible jqGrid data row can be selected; never a form submit,
+      // grid pager command, or arbitrary page element.
+      if(!el.matches('tr.jqgrow') || !el.closest('table.ui-jqgrid-btable'))
+        return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+      el.click();
+      return {status:'ok',code:'CONTROL_CLICKED',controlId:task.controlId,url:beforeUrl};
+    }
+    if(!['link','button','module'].includes(chosen.kind))
+      return {status:'unavailable',code:'CONTROL_NOT_ACTIONABLE',url:beforeUrl};
+    // Do not submit forms, log out, delete, save, change effectiveness or make
+    // irreversible changes in this first navigation-only interaction release.
+    const text=chosen.label.toLowerCase();
+    if(chosen.kind!=='module' && /(?:\b(?:save|delete|remove|logout|log out|sign out|submit|confirm|checkout|pay|approve|apply|update|cancel|reset)\b|xóa|xoá|lưu|đăng xuất|hiệu lực|thanh toán|duyệt|cập nhật|hủy)/i.test(text))
+      return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+    if(el.closest('form')&&(el instanceof HTMLButtonElement && el.type!=='button' ||
+       el instanceof HTMLInputElement && el.type!=='button'))
+      return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+    if(chosen.kind==='module' && !moduleUrl(el))
+      return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+    if(chosen.kind==='link'){
+      let link;
+      try { link=new URL(el.getAttribute('href'),document.baseURI); }
+      catch{return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};}
+      // A javascript: link can post a WebForms form; not safe to invoke yet.
+      if(!['http:','https:'].includes(link.protocol)||
+          link.origin!==desired.origin||
+          !link.pathname.startsWith(desired.pathname)||
+          el.hasAttribute('download'))
+        return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+    }
+    el.click();
+    return {status:'ok',code:'CONTROL_CLICKED',controlId:task.controlId,url:beforeUrl};
+  }
+  if(chosen.kind!=='field')
+    return {status:'unavailable',code:'CONTROL_NOT_ACTIONABLE',url:beforeUrl};
+  const sensitive=/(?:password|one.time.code|otp|cvc|cvv|credit|cc-|secret|token|api.key|credential)/i;
+  if(sensitive.test([el.name,el.id,el.autocomplete,el.getAttribute('aria-label')].join('|'))||
+     el.type==='password' || el.type==='hidden' || el.readOnly)
+    return {status:'unavailable',code:'SENSITIVE_FIELD',url:beforeUrl};
+  const value=task.value;
+  if(typeof value!=='string'||value.length>160)
+    return {status:'unavailable',code:'VALUE_REJECTED',url:beforeUrl};
+  if(el instanceof HTMLSelectElement){
+    const opt=Array.from(el.options).find(x=>x.value===value);
+    if(!opt)return {status:'unavailable',code:'VALUE_REJECTED',url:beforeUrl};
+    el.value=value;
+  } else {
+    const setter=Object.getOwnPropertyDescriptor(
+      el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype,
+      'value')?.set;
+    if(!setter)return {status:'unavailable',code:'VALUE_REJECTED',url:beforeUrl};
+    setter.call(el,value);
+  }
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.dispatchEvent(new Event('change',{bubbles:true}));
+  return {status:el.value===value?'ok':'unavailable',
+    code:el.value===value?'FIELD_FILLED':'VALUE_REJECTED',
+    controlId:task.controlId,url:beforeUrl};
+}
+
+async function readControlJob(job) {
+  if(typeof job.targetSite!=='string'||!job.targetSite.endsWith('/'))
+    return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',browser:chromeOrEdge};
+  let tab;
+  try{tab=await getTargetTab(job.targetSite);}
+  catch{return {status:'unavailable',code:'BROWSER_TAB_UNAVAILABLE',browser:chromeOrEdge};}
+  if(!tab)return {status:'unavailable',code:'TARGET_TAB_NOT_FOUND',browser:chromeOrEdge};
+  if(!availableTab(tab)||!matchesTarget(tab.url,job.targetSite))
+    return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',browser:chromeOrEdge};
+  if(isSiteDenied(tab.url,job.deniedSites))
+    return {status:'unavailable',code:'SITE_BLOCKED',browser:chromeOrEdge};
+  const before=new URL(tab.url);
+  try{
+    const result=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},world:'ISOLATED',func:operateControls,
+      args:[{kind:job.kind,targetSite:job.targetSite,
+        controlId:job.controlId,pageToken:job.pageToken,value:job.value}]
+    });
+    const data=result?.[0]?.result;
+    if(!data || data.url!==before.origin+before.pathname)
+      return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',browser:chromeOrEdge};
+    // A click may navigate immediately. The injected code checked origin and
+    // target itself BEFORE invoking click; never replay ambiguous results.
+    if(job.kind!=='click'){
+      const after=await chrome.tabs.get(tab.id);
+      if(!availableTab(after)||!matchesTarget(after.url,job.targetSite)||
+         isSiteDenied(after.url,job.deniedSites))
+        return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',browser:chromeOrEdge};
+    }
+    return {browser:chromeOrEdge,...data};
+  }catch{
+    return {status:'unavailable',code:'BROWSER_EXTENSION_PERMISSION_REQUIRED',browser:chromeOrEdge};
+  }
+}
+
+async function readSnapshot(job) {
+  let tab;
+  try {tab=await getTargetTab(job.targetSite||null);}
+  catch {return {status:'unavailable',code:'BROWSER_TAB_UNAVAILABLE',browser:chromeOrEdge};}
+  if(!tab)return {status:'unavailable',code:job.targetSite?'TARGET_TAB_NOT_FOUND':'NO_WORK_TAB',browser:chromeOrEdge};
+  if(!availableTab(tab))return {status:'unavailable',code:'TAB_NOT_HTTP',browser:chromeOrEdge};
+  if(isSiteDenied(tab.url,job.deniedSites))
+    return {status:'unavailable',code:'SITE_BLOCKED',browser:chromeOrEdge};
+  try {
+    const before=new URL(tab.url);
+    const execution=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:inspectPage
+    });
+    const after=await chrome.tabs.get(tab.id);
+    if(!after || !availableTab(after) ||
+       new URL(after.url).origin!==before.origin ||
+       new URL(after.url).pathname!==before.pathname ||
+       (job.targetSite && !matchesTarget(after.url,job.targetSite)))
+      return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',browser:chromeOrEdge};
+    if(isSiteDenied(after.url,job.deniedSites))
+      return {status:'unavailable',code:'SITE_BLOCKED',browser:chromeOrEdge};
+    const result=execution?.[0]?.result;
+    if(!result || result.url!==before.origin+before.pathname)
+      return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',browser:chromeOrEdge};
+    return {status:'ok',browser:chromeOrEdge,...result};
+  } catch {
+    return {status:'unavailable',code:'BROWSER_EXTENSION_PERMISSION_REQUIRED',browser:chromeOrEdge};
+  }
+}
+
+async function poll() {
+  if(processing)return;
+  processing=true;
+  try {
+    if(!token) await connect();
+    const {job,extensionVersion}=await api('/v1/poll');
+    // Unpacked extension files can change when the Windows Agent self-updates.
+    // Once this small bootstrap is installed, reload only this extension when
+    // the trusted local Agent advertises a new manifest version. No page reload,
+    // no other extension, and no browser restart.
+    if (/^\d+\.\d+\.\d+$/.test(extensionVersion??'')
+        && extensionVersion!==chrome.runtime.getManifest().version) {
+      chrome.runtime.reload();
+      return;
+    }
+    if(job && /^[a-f0-9]{32}$/.test(job.id??'')) {
+      const data=job.kind && ['controls','click','fill'].includes(job.kind)
+        ? await readControlJob(job) : await readSnapshot(job);
+      await api('/v1/result',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:job.id,data})
+      });
+    }
+  } catch {
+    token=null; // Agent may be stopped/updating. Retry silently.
+  } finally {
+    processing=false;
+  }
+}
+
+function startPolling(){
+  if(timer)clearInterval(timer);
+  poll().catch(()=>{});
+  timer=setInterval(()=>{poll().catch(()=>{});},3000);
+}
+
+chrome.alarms.create('bridge-poll',{periodInMinutes:0.5});
+chrome.alarms.onAlarm.addListener(alarm=>{
+  if(alarm.name==='bridge-poll')startPolling();
+});
+chrome.runtime.onStartup.addListener(startPolling);
+chrome.runtime.onInstalled.addListener(startPolling);
+chrome.tabs.onActivated.addListener(async ({tabId})=>{
+  try{
+    const tab=await chrome.tabs.get(tabId);
+    if(availableTab(tab)&&!assistantTab(tab))
+      await chrome.storage.session.set({lastWorkTabId:tabId});
+  }catch{}
+});
+chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
+  if(message?.kind==='bridge.status'){
+    chrome.storage.local.get('pinnedTabId').then(state=>{
+      sendResponse({browser:chromeOrEdge,connected:!!token,pinnedTabId:state.pinnedTabId??null});
+    });
+    return true;
+  }
+  if(message?.kind==='bridge.pin'){
+    chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
+      if(!availableTab(tabs[0]))return sendResponse({ok:false});
+      await chrome.storage.local.set({pinnedTabId:tabs[0].id});
+      sendResponse({ok:true});
+    }).catch(()=>sendResponse({ok:false}));
+    return true;
+  }
+  if(message?.kind==='bridge.unpin'){
+    chrome.storage.local.remove('pinnedTabId').then(()=>sendResponse({ok:true}));
+    return true;
+  }
+});
+startPolling();
