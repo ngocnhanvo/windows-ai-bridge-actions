@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "3dd0a177b7ca796ceebc0323b091fcea2304322d",
-  "note": "Reviewed Bridge v0.7.8 snapshot. HTTP.sys request queue owner classification only; no process IDs, configuration, paths, credentials or customer data exported. Read-only diagnosis cannot authorize business mutations.",
+  "originCommit": "f58adc0b5d05e09ca58e7e0c4e0c9c2f771c9222",
+  "note": "Reviewed v0.7.9 owner-authorized localhost Anco1 UI guard; no database secrets or private business data; exact voucher and one-unit quantity validation.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "5d500456b9ae8726e720c2495543f6ec128dce90"
+      "sha1": "a74f46514e371365417d4e1080907d2db8f33959"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "a965246b1e3bef9783544b0f2f6cfba3011b3fe7"
+      "sha1": "e812ad0ab5a201f36ac527743e7341916cbfd439"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "781b9ec463ae9e5a4deca91080c03bba2e120ef5"
+      "sha1": "56ae12626dddb045abd931f70d630ec6d6deeb2d"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -42,7 +42,7 @@
     },
     {
       "path": "scripts/Inspect-Anco1TestTransfer.ps1",
-      "sha1": "168bac2e41b0ce2b0064b5e1e5aa3c810baf432b"
+      "sha1": "fa93b24fc43c1f9c93036e37930c547f60f11920"
     },
     {
       "path": "scripts/Install-Agent.ps1",
@@ -86,7 +86,7 @@
     },
     {
       "path": "src/active-tab-relay.mjs",
-      "sha1": "1607f5881746142abb5d0a15b07bc0b84a88bcf3"
+      "sha1": "d9c9e295b16ef1ad42c901ef6a7f9d7c8ce406e5"
     },
     {
       "path": "src/agent.mjs",
@@ -94,11 +94,11 @@
     },
     {
       "path": "src/anco1-transfer.mjs",
-      "sha1": "7c8c8ee2501a1f7d237af2301d2433fe39eec4aa"
+      "sha1": "0b1fed71a02b65d17644e9ab30a90723ac151402"
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "88e0de08be44077ed447516cdc3657fe5b928e09"
+      "sha1": "751ddf4d4bc410908d602dafcea03361f5b7c9df"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -126,7 +126,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "a9fd86619bd5efecb13f816438e16da300d4f977"
+      "sha1": "c11a2e564167ae3a47eb41ca6a0bd1552a44e500"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -170,7 +170,7 @@
     },
     {
       "path": "tests/anco1-transfer.test.mjs",
-      "sha1": "37e5163f2e471ac3eb2fe71fa5206be14eb6e2ba"
+      "sha1": "cecec9b985f11b61d719119230bc312553622262"
     },
     {
       "path": "tests/bridge.test.mjs",
@@ -198,7 +198,7 @@
     },
     {
       "path": "tests/extension-controls-dom.test.mjs",
-      "sha1": "9bc1fd6cc74d73539b44088e4dcf9ea9677e90d7"
+      "sha1": "b3ad3acddf6ee4157167e392cc819091351395dc"
     },
     {
       "path": "tests/no-llm-api.test.mjs",

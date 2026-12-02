@@ -683,3 +683,47 @@ test('reviewed transfer modal isolates its controls and only allows dismissal',a
   assert.equal(f.save.clicked,0);
   assert.equal((await f.operate({...cmd,controlId:list.controls[1].id})).code,'PAGE_CHANGED');
 });
+
+
+test('scoped Anco1 transfer status and confirm require the exact selected voucher, warehouses and state',async()=>{
+  const f=await fixture({anco1:true}),targetSite='http://localhost/anco1/';
+  const g=footerGrid(f,'gridMD_00_PVCNoiBo_PDN',0);
+  const row=g.row;
+  const cells={};
+  for(const [key,value] of Object.entries({sochungtu:'PVC/01543/26',tukho:'KHO TP THEO LSX',denkho:'KHO TP THEO PO',md_trangthai_id:'Soạn thảo'})){
+    const td=new f.FakeElement('td',{},value);
+    td.closest=s=>s==='tr.jqgrow'?row:null;
+    td.querySelectorAll=()=>[];
+    cells[key]=td;
+  }
+  row.querySelectorAll=s=>Object.keys(cells).filter(k=>s==='td[aria-describedby="'+g.grid.id+'_'+k+'"]').map(k=>cells[k]);
+  const wrapper=new f.FakeElement('div'),body=new f.FakeElement('div',{id:'dlg_gridSmall'});
+  const msg=new f.FakeElement('div',{},'Bạn muốn xác nhận phiếu này?');
+  const pane=new f.FakeElement('div');
+  const ok=new f.HTMLButtonElement('Đồng ý');ok.id='btn-ok';
+  wrapper.matches=s=>s==='.ui-dialog';
+  wrapper.querySelector=s=>({'#dlg_gridSmall':body,'#btn-ok':ok}[s]||null);
+  body.querySelector=s=>s==='.dlg_content'?msg:null;
+  ok.closest=s=>s==='.ui-dialog'?wrapper:s==='.ui-dialog-buttonpane'?pane:null;
+  f.nodes.push(ok);
+  f.document.querySelector=s=>s==='#'+g.grid.id?g.grid:null;
+  f.document.querySelectorAll=s=>s==='.ui-dialog'?[wrapper]:f.nodes;
+  const cmd={targetSite,documentNumber:'PVC/01543/26',transferGuard:{localTest:true}};
+  const status=await f.operate({...cmd,kind:'anco1.transfer.status'});
+  assert.equal(status.code,'TRANSFER_UI_STATUS');
+  assert.equal(status.state,'SOANTHAO');
+  assert.equal(status.totalActual,null);
+  const list=await f.operate({targetSite,kind:'controls'});
+  const submit={...cmd,kind:'anco1.transfer.confirm',pageToken:list.pageToken,controlId:list.controls[0].id};
+  assert.equal((await f.operate({...submit,documentNumber:'PVC/00000/26'})).code,'TRANSFER_GRID_MISMATCH');
+  assert.equal((await f.operate({...submit,transferGuard:null})).code,'TEST_TRANSFER_GUARD_REQUIRED');
+  cells.md_trangthai_id.innerText='Hiệu lực';
+  assert.equal((await f.operate(submit)).code,'TRANSFER_STATE');
+  cells.md_trangthai_id.innerText='Soạn thảo';
+  cells.denkho.innerText='KHO KHAC';
+  assert.equal((await f.operate(submit)).code,'TRANSFER_GRID_MISMATCH');
+  cells.denkho.innerText='KHO TP THEO PO';
+  assert.equal(ok.clicked,0);
+  assert.equal((await f.operate(submit)).code,'TRANSFER_SUBMIT_CLICKED');
+  assert.equal(ok.clicked,1);
+});

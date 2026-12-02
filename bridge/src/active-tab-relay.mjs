@@ -122,7 +122,7 @@ export class ActiveTabRelay {
       const features=String(req.headers['x-wab-features']??'').split(',');
       if(features.includes('target-site-v1'))this.lastTargetPoll=this.now();
       if(features.includes('controls-v1'))this.lastControlPoll=this.now();
-      if(features.includes('anco1-transfer-v1'))this.lastTransferPoll=this.now();
+      if(features.includes('anco1-transfer-v2'))this.lastTransferPoll=this.now();
       if (this.config.desktop.deniedProcesses.includes(browser)) {
         this.reply(res,200,{job:null,extensionVersion:this.expectedExtensionVersion});return;
       }
@@ -133,7 +133,7 @@ export class ActiveTabRelay {
       for(const [id,job] of this.pending) {
         if(job.clientId && job.clientId!==clientId && job.lease > this.now()) continue;
         // Never replay a business-side effect after an uncertain delivery.
-        if(job.transferGuard && (job.clientId || !features.includes('anco1-transfer-v1')))continue;
+        if(job.transferGuard && (job.clientId || !features.includes('anco1-transfer-v2')))continue;
         job.clientId=clientId;
         job.browser=browser;
         job.lease=this.now()+LEASE_MS;
@@ -196,7 +196,7 @@ export class ActiveTabRelay {
   }
 
   requestControl(command,transferGuard=null) {
-    const transfer=['browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect'].includes(command?.action);
+    const transfer=['browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect'].includes(command?.action);
     if(transfer&&(!transferGuard||!this.lastTransferPoll||this.now()-this.lastTransferPoll>80000))
       return Promise.resolve({status:'denied',result:{code:'TEST_TRANSFER_GUARD_REQUIRED'}});
     if(!transfer&&!['browser.controls','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'] .includes(command?.action) ||

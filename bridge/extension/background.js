@@ -15,7 +15,7 @@ function headers(authorized = true) {
     'X-WAB-Client':'v1',
     'X-WAB-Browser':chromeOrEdge,
     'X-WAB-Session':sessionId,
-    'X-WAB-Features':'target-site-v1,controls-v1,anco1-transfer-v1',
+    'X-WAB-Features':'target-site-v1,controls-v1,anco1-transfer-v2',
     ...(authorized && token ? {'X-WAB-Token':token} : {})
   };
 }
@@ -588,6 +588,96 @@ async function operateControls(task) {
     return {state:'ok',value:v};
   }
 
+  // Owner-authorized localhost test installation. The browser's actual grid
+  // is the transaction guard; no IIS or database name discovery is performed.
+  const transferTask=['anco1.transfer.status','anco1.transfer.confirm','anco1.transfer.prepare','anco1.transfer.effect'].includes(task.kind);
+  function transferCell(row,grid,key){
+    const cells=Array.from(row?.querySelectorAll('td[aria-describedby="'+grid+'_'+key+'"]')||[]);
+    return cells.length===1&&visible(cells[0])&&cells[0].closest('tr.jqgrow')===row?cells[0]:null;
+  }
+  function transferText(row,grid,key){
+    return String(transferCell(row,grid,key)?.innerText||'').replace(/\s+/g,' ').trim();
+  }
+  function transferNumber(value){
+    const s=String(value??'').trim();
+    if(s==='')return 0;
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(s))return NaN;
+    return Number(s.replace(/,/g,''));
+  }
+  function transferState(row,grid){
+    const c=transferCell(row,grid,'md_trangthai_id');
+    const vals=[c?.innerText,c?.getAttribute('title'),...Array.from(c?.querySelectorAll?.('[title]')||[]).map(x=>x.getAttribute('title'))];
+    const map=new Map([['SOANTHAO','SOANTHAO'],['DANHAN','DANHAN'],['HIEULUC','HIEULUC'],
+      ['SOẠN THẢO','SOANTHAO'],['ĐÃ XÁC NHẬN','DANHAN'],['ĐÃ NHẬN','DANHAN'],['HIỆU LỰC','HIEULUC']]);
+    const states=new Set(vals.map(x=>map.get(String(x||'').replace(/\s+/g,' ').trim().toUpperCase())).filter(Boolean));
+    return states.size===1?[...states][0]:null;
+  }
+  function transferMaster(stage){
+    const candidates=['gridMD_00_PVCNoiBo_PDN','gridMD_00_PVCNoiBo'].map(id=>document.querySelector('#'+id))
+      .filter(g=>g?.matches('table.ui-jqgrid-btable')&&visible(g));
+    if(candidates.length!==1)return null;
+    const grid=candidates[0], id=grid.id;
+    if(stage==='confirm'&&id!=='gridMD_00_PVCNoiBo_PDN'||['prepare','effect'].includes(stage)&&id!=='gridMD_00_PVCNoiBo')return null;
+    const box=grid.closest('.ui-jqgrid');
+    if(box?.id!=='gbox_'+id||box.querySelector('#'+id)!==grid)return null;
+    const loading=box.querySelector('#load_'+id);
+    if(loading&&visible(loading))return null;
+    const selected=Array.from(grid.querySelectorAll('tr.jqgrow.ui-state-highlight,tr.jqgrow[aria-selected="true"]'));
+    if(selected.length!==1||!visible(selected[0])||selected[0].closest('table.ui-jqgrid-btable')!==grid)return null;
+    const row=selected[0];
+    if(transferText(row,id,'sochungtu')!==task.documentNumber||
+       transferText(row,id,'tukho')!=='KHO TP THEO LSX'||
+       transferText(row,id,'denkho')!=='KHO TP THEO PO')return null;
+    const state=transferState(row,id);
+    return state?{grid,row,state}:null;
+  }
+  function transferDetails(master){
+    const detailId='gridMD_01_CacDongVanChuyen';
+    if(master.grid.id!=='gridMD_00_PVCNoiBo')return null;
+    const detail=document.querySelector('#'+detailId);
+    const box=detail?.closest('.ui-jqgrid');
+    if(!detail?.matches('table.ui-jqgrid-btable')||!visible(detail)||box?.id!=='gbox_'+detailId||
+       box.querySelector('#'+detailId)!==detail)return null;
+    const loading=box.querySelector('#load_'+detailId);
+    if(loading&&visible(loading))return null;
+    const pager=box.querySelector('#pager'+detailId);
+    const page=pager?.querySelector('input.ui-pg-input');
+    const last=pager?.querySelector('#sp_1_pager'+detailId);
+    if(!page||String(page.value)!=='1'||String(last?.textContent||'').trim()!=='1')return null;
+    if(Array.from(box.querySelectorAll('tr.ui-search-toolbar input,tr.ui-search-toolbar select')).some(x=>String(x.value||'').trim()!==''))return null;
+    const rows=Array.from(detail.querySelectorAll('tr.jqgrow'));
+    const link=task.gridLink;
+    if(rows.length<1||rows.length>1000||new Set(rows.map(r=>r.id)).size!==rows.length||
+       rows.some(r=>!r.id||!visible(r)||r.closest('table.ui-jqgrid-btable')!==detail)||
+       link?.masterId!==master.row.id||!Array.isArray(link.rows)||link.rows.length!==rows.length||
+       rows.some((r,i)=>r.id!==link.rows[i]))return null;
+    const entries=rows.map(row=>{
+      const rc=transferCell(row,detailId,'soluong_muonchuyen');
+      const ac=transferCell(row,detailId,'soluong_dichchuyen');
+      if(!rc||!ac)return null;
+      const requested=transferNumber(rc.innerText);
+      const inputs=Array.from(ac.querySelectorAll('input'));
+      const input=inputs[0];
+      if(inputs.length>1)return null;
+      if(input&&(!(input instanceof HTMLInputElement)||!['text','number'].includes(input.type)||
+         input.id!==row.id+'_soluong_dichchuyen'||input.disabled||input.readOnly||!visible(input)))return null;
+      const actual=transferNumber(input?input.value:ac.innerText);
+      return Number.isFinite(requested)&&Number.isFinite(actual)&&requested>=0&&actual>=0&&actual<=requested?{input,requested,actual}:null;
+    });
+    if(entries.some(x=>!x))return null;
+    return {detail,entries};
+  }
+  if(transferTask&&(!anco1Scope()||!/^PVC\/\d{5}\/\d{2}$/.test(task.documentNumber||'')||task.transferGuard?.localTest!==true))
+    return {status:'unavailable',code:'TEST_TRANSFER_GUARD_REQUIRED',url:safeUrl()};
+  if(task.kind==='anco1.transfer.status'){
+    const master=transferMaster('status');
+    if(!master)return {status:'unavailable',code:'TRANSFER_GRID_MISMATCH',url:safeUrl()};
+    const detail=transferDetails(master);
+    return {status:'ok',code:'TRANSFER_UI_STATUS',url:safeUrl(),state:master.state,
+      module:master.grid.id==='gridMD_00_PVCNoiBo_PDN'?'request':'transfer',
+      rowCount:detail?.entries.length??null,totalRequested:detail?detail.entries.reduce((a,r)=>a+r.requested,0):null,
+      totalActual:detail?detail.entries.reduce((a,r)=>a+r.actual,0):null};
+  }
   const controls=collect();
   const snapshot=JSON.stringify([safeUrl(),controls.map(x=>x.fingerprint)]);
   const bytes=new TextEncoder().encode(snapshot);
@@ -613,30 +703,12 @@ async function operateControls(task) {
   if(!visible(el))return {status:'unavailable',code:'CONTROL_NOT_ACTIONABLE',url:safeUrl()};
   const beforeUrl=safeUrl();
 
-  if(['anco1.transfer.confirm','anco1.transfer.prepare','anco1.transfer.effect'].includes(task.kind)){
+  if(transferTask){
     const reject=code=>({status:'unavailable',code,url:beforeUrl});
-    const g=task.transferGuard;
     const stage=task.kind.split('.').at(-1);
-    const idOK=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
-    if(!anco1Scope()||!/^PVC\/\d{5}\/\d{2}$/.test(task.documentNumber||'')||
-       !g||!idOK(g.masterId)||g.state!==(stage==='confirm'?'SOANTHAO':'DANHAN')||
-       !Array.isArray(g.rows)||g.rows.length<1||g.rows.length>1000||
-       g.rows.some(r=>!idOK(r.id)||!Number.isFinite(r.requested)||r.requested<0||!Number.isFinite(r.actual)||r.actual<0)||
-       new Set(g.rows.map(r=>r.id)).size!==g.rows.length||!g.rows.some(r=>r.requested>=1))
-      return reject('TEST_TRANSFER_GUARD_REQUIRED');
-    const masterId=stage==='confirm'?'gridMD_00_PVCNoiBo_PDN':'gridMD_00_PVCNoiBo';
-    const master=document.querySelector('#'+masterId);
-    const selected=Array.from(master?.querySelectorAll('tr.jqgrow.ui-state-highlight,tr.jqgrow[aria-selected="true"]')||[]);
-    function cell(row,grid,key){
-      const cells=Array.from(row.querySelectorAll('td[aria-describedby="'+grid+'_'+key+'"]'));
-      return cells.length===1&&visible(cells[0])&&cells[0].closest('tr.jqgrow')===row?cells[0]:null;
-    }
-    if(!master?.matches('table.ui-jqgrid-btable')||!visible(master)||
-       selected.length!==1||selected[0].id!==g.masterId||!visible(selected[0])||
-       String(cell(selected[0],masterId,'sochungtu')?.innerText||'').trim()!==task.documentNumber||
-       String(cell(selected[0],masterId,'tukho')?.innerText||'').trim()!=='KHO TP THEO LSX'||
-       String(cell(selected[0],masterId,'denkho')?.innerText||'').trim()!=='KHO TP THEO PO')
-      return reject('TRANSFER_GRID_MISMATCH');
+    const master=transferMaster(stage);
+    if(!master)return reject('TRANSFER_GRID_MISMATCH');
+    if(master.state!==(stage==='confirm'?'SOANTHAO':'DANHAN'))return reject('TRANSFER_STATE');
     function validButton(dialog){
       return !!(dialog&&ancoTransferButton(el,dialog)&&el.id==='btn-ok'&&!el.disabled&&
         el.getAttribute('aria-disabled')!=='true'&&!el.classList?.contains('ui-state-disabled')&&
@@ -648,45 +720,22 @@ async function operateControls(task) {
       el.click();
       return {status:'ok',code:'TRANSFER_SUBMIT_CLICKED',controlId:task.controlId,url:beforeUrl};
     }
-    if(g.rows.some(r=>r.actual!==0))return reject('TRANSFER_STATE');
-    const detailId='gridMD_01_CacDongVanChuyen';
-    const detail=document.querySelector('#'+detailId);
-    const rows=Array.from(detail?.querySelectorAll('tr.jqgrow')||[]);
-    const lookup=new Map(g.rows.map(r=>[r.id,r]));
-    if(!detail?.matches('table.ui-jqgrid-btable')||!visible(detail)||
-       rows.length!==g.rows.length||new Set(rows.map(r=>r.id)).size!==rows.length||
-       rows.some(r=>!lookup.has(r.id)||!visible(r)||r.closest('table.ui-jqgrid-btable')!==detail))
+    const detail=transferDetails(master);
+    if(!detail||detail.entries.some(x=>!x.input)||!detail.entries.some(x=>x.requested>=1))
       return reject('TRANSFER_GRID_MISMATCH');
-    function numeric(value){
-      const s=String(value).trim();
-      if(s==='')return 0;
-      if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(s))return NaN;
-      return Number(s.replace(/,/g,''));
-    }
-    const editors=rows.map(row=>{
-      const c=cell(row,detailId,'soluong_dichchuyen');
-      const inputs=Array.from(c?.querySelectorAll('input')||[]);
-      const input=inputs[0];
-      return inputs.length===1&&input instanceof HTMLInputElement&&['text','number'].includes(input.type)&&
-        input.id===row.id+'_soluong_dichchuyen'&&!input.disabled&&!input.readOnly&&visible(input)
-        ?{input,row,requested:lookup.get(row.id).requested}:null;
-    });
-    if(editors.some(x=>!x))return reject('TRANSFER_GRID_MISMATCH');
+    const editors=detail.entries;
     function validAmounts(){
-      const values=editors.map(x=>numeric(x.input.value));
+      const values=editors.map(x=>transferNumber(x.input.value));
       return values.every((n,i)=>Number.isFinite(n)&&(n===0||n===1)&&n<=editors[i].requested)&&
         values.reduce((a,b)=>a+b,0)===1;
     }
     if(stage==='prepare'){
-      if(ancoTransferDialog()||chosen.kind!=='gridinfo'||el!==detail)return reject('TRANSFER_DIALOG_MISMATCH');
-      // Choose one eligible detail, exactly one unit in total. Do not overwrite
-      // user-entered quantities: require a fresh all-zero (or already prepared) grid.
+      if(ancoTransferDialog()||chosen.kind!=='gridinfo'||el!==detail.detail)return reject('TRANSFER_DIALOG_MISMATCH');
       if(validAmounts())return {status:'ok',code:'TRANSFER_PREPARED',controlId:task.controlId,url:beforeUrl};
-      if(editors.some(x=>numeric(x.input.value)!==0))return reject('TRANSFER_QUANTITY');
+      if(editors.some(x=>x.actual!==0))return reject('TRANSFER_QUANTITY');
       const target=editors.find(x=>x.requested>=1);
-      if(!target)return reject('TRANSFER_QUANTITY');
       const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set;
-      if(!setter)return reject('TRANSFER_QUANTITY');
+      if(!target||!setter)return reject('TRANSFER_QUANTITY');
       setter.call(target.input,'1');
       for(const type of ['input','change','focusout'])target.input.dispatchEvent(new Event(type,{bubbles:true}));
       if(!validAmounts())return reject('TRANSFER_QUANTITY');
@@ -916,6 +965,20 @@ async function operateControls(task) {
     controlId:task.controlId,url:beforeUrl};
 }
 
+// Fixed read of reviewed jqGrid metadata, within the owner-authorized
+// local test page only. No arbitrary code or selectors come from commands.
+function readAnco1TransferGridLink(){
+  if(location.origin!=='http://localhost'||location.pathname.toLowerCase()!=='/anco1/mainpage.aspx')return null;
+  const master=document.getElementById('gridMD_00_PVCNoiBo');
+  const detail=document.getElementById('gridMD_01_CacDongVanChuyen');
+  const mp=master?.p, dp=detail?.p;
+  if(!mp||!dp||typeof mp.selrow!=='string'||mp.selrow!==String(dp.postData?.id??'')||
+     dp.postData?._search===true||dp.postData?._search==='true')return null;
+  const rows=Array.from(detail.querySelectorAll('tr.jqgrow'));
+  if(rows.length<1||rows.length>1000||Number(dp.page)!==1||Number(dp.lastpage)!==1||Number(dp.records)!==rows.length)return null;
+  return {masterId:mp.selrow,rows:rows.map(r=>r.id)};
+}
+
 async function readControlJob(job) {
   if(typeof job.targetSite!=='string'||!job.targetSite.endsWith('/'))
     return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',browser:chromeOrEdge};
@@ -929,12 +992,17 @@ async function readControlJob(job) {
     return {status:'unavailable',code:'SITE_BLOCKED',browser:chromeOrEdge};
   const before=new URL(tab.url);
   try{
+    let gridLink=null;
+    if(job.targetSite==='http://localhost/anco1/'&&['anco1.transfer.status','anco1.transfer.prepare','anco1.transfer.effect'].includes(job.kind)){
+      const evidence=await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',func:readAnco1TransferGridLink});
+      gridLink=evidence?.[0]?.result??null;
+    }
     const result=await chrome.scripting.executeScript({
       target:{tabId:tab.id},world:'ISOLATED',func:operateControls,
       args:[{kind:job.kind,targetSite:job.targetSite,
         controlId:job.controlId,pageToken:job.pageToken,value:job.value,
         gridToken:job.gridToken,columns:job.columns,rowMode:job.rowMode,rowStart:job.rowStart,rowCount:job.rowCount,
-        transferGuard:job.transferGuard,documentNumber:job.documentNumber}]
+        transferGuard:job.transferGuard,documentNumber:job.documentNumber,gridLink}]
     });
     const data=result?.[0]?.result;
     if(!data || data.url!==before.origin+before.pathname)
@@ -1001,7 +1069,7 @@ async function poll() {
       return;
     }
     if(job && /^[a-f0-9]{32}$/.test(job.id??'')) {
-      const data=job.kind && ['controls','click','fill','unit.read','grid.schema','grid.read'].includes(job.kind)
+      const data=job.kind && ['controls','click','fill','unit.read','grid.schema','grid.read','anco1.transfer.status','anco1.transfer.confirm','anco1.transfer.prepare','anco1.transfer.effect'].includes(job.kind)
         ? await readControlJob(job) : await readSnapshot(job);
       await api('/v1/result',{
         method:'POST',headers:{'Content-Type':'application/json'},

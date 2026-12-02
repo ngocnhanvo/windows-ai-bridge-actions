@@ -8,7 +8,7 @@ import { runWindowsAction } from './windows-automation.mjs';
 import { installPublicTool, inspectPublicTool, approvedToolNames } from './public-tools.mjs';
 import { readState, writeState, isStopped } from './state.mjs';
 import { readFile } from 'node:fs/promises';
-import { inspectTestTransfer, transferStageAllowed } from './anco1-transfer.mjs';
+import { localTransferGuard } from './anco1-transfer.mjs';
 import { isSiteDenied } from './active-tab-policy.mjs';
 
 export async function execute(command, config, { activeTabRelay } = {}) {
@@ -54,13 +54,12 @@ export async function execute(command, config, { activeTabRelay } = {}) {
   if (command.action.startsWith('browser.anco1.transfer.')) {
     if (command.site !== 'http://localhost/anco1/' || config.browserBridge?.enabled === false ||
         isSiteDenied(command.site,config.browserBridge.deniedSites)) return {status:'denied',result:{code:'SITE_BLOCKED'}};
-    const probe=await inspectTestTransfer(command.documentNumber);
-    if(command.action==='browser.anco1.transfer.status'||probe.status!=='ok')return {status:probe.status,result:probe.result};
-    if(!transferStageAllowed(command.action,probe))return {status:'denied',result:{code:'TRANSFER_STATE'}};
+    const guard=localTransferGuard(command);
+    if(!guard)return {status:'denied',result:{code:'BAD_TRANSFER_TARGET'}};
     if(!activeTabRelay)return {status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}};
     const expired=checkFresh(command);
     if(expired)return {status:'denied',result:{code:expired}};
-    return activeTabRelay.requestControl(command,probe.guard);
+    return activeTabRelay.requestControl(command,guard);
   }
   if (command.action === 'browser.bridge.status')
     return activeTabRelay?.getStatus() ?? {status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}};

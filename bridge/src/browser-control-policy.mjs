@@ -132,11 +132,19 @@ export function sanitizeBrowserControlResult(raw, config, command) {
       path,controlId:command.controlId,unit:{code:unit.code,name:unit.name},
       note:'Explicit read of one unit dictionary row only; no hidden fields or record ID'}};
   }
+  if(command.action==='browser.anco1.transfer.status'){
+    const validNumber=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1e15;
+    const known=raw.rowCount!==null&&Number.isSafeInteger(raw.rowCount)&&raw.rowCount>=1&&raw.rowCount<=1000&&validNumber(raw.totalRequested)&&validNumber(raw.totalActual)&&raw.totalActual<=raw.totalRequested;
+    const unknown=raw.rowCount===null&&raw.totalRequested===null&&raw.totalActual===null;
+    if(command.site!=='http://localhost/anco1/'||url.origin!=='http://localhost'||url.pathname.toLowerCase()!=='/anco1/mainpage.aspx'||raw.code!=='TRANSFER_UI_STATUS'||!['request','transfer'].includes(raw.module)||!['SOANTHAO','DANHAN','HIEULUC'].includes(raw.state)||(!known&&!unknown))
+      return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};
+    return {status:'ok',result:{code:raw.code,source:'local-ui',module:raw.module,state:raw.state,rowCount:raw.rowCount,totalRequested:raw.totalRequested,totalActual:raw.totalActual}};
+  }
   if(['browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect'].includes(command.action)){
     const expected=command.action.endsWith('.prepare')?'TRANSFER_PREPARED':'TRANSFER_SUBMIT_CLICKED';
     if(command.site!=='http://localhost/anco1/'||url.origin!=='http://localhost'||url.pathname.toLowerCase()!=='/anco1/mainpage.aspx'||raw.code!==expected||raw.controlId!==command.controlId)
       return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};
-    return {status:'ok',result:{code:expected,controlId:command.controlId,note:'UI action only; re-check the test database before proceeding'}};
+    return {status:'ok',result:{code:expected,controlId:command.controlId,note:'UI action only; refresh and verify status before proceeding'}};
   }
   const expected = command.action==='browser.click'?'CONTROL_CLICKED':'FIELD_FILLED';
   if(raw.code!==expected || raw.controlId!==command.controlId)
