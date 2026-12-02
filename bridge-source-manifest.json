@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
   "originCommit": "1c06bc498bbec073ebc501404afe32aa435328cc",
-  "note": "Audited publicly shareable Bridge source snapshot, including guarded Anco1 test-only transfer. No user config, issue records, or credentials.",
+  "note": "Reviewed Bridge v0.7.6 source snapshot. Transfer gate fails closed when localhost IIS cannot be verified. No user configuration, control Issue records, or credentials.",
   "files": [
     {
       "path": "config/agent.example.json",
