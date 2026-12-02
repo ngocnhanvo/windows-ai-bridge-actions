@@ -1,0 +1,15 @@
+{
+  "name": "windows-ai-bridge",
+  "version": "0.6.4",
+  "private": true,
+  "type": "module",
+  "description": "Windows AI Bridge 0.6.4: pinned public tool install, bounded Chrome and jqGrid controls, no paid LLM APIs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/agent.mjs",
+    "once": "node src/agent.mjs --once",
+    "test": "node --test"
+  }
+}

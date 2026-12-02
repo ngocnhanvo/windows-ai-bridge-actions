@@ -1,0 +1,55 @@
+{
+  "repo": "ngocnhanvo/windows-ai-bridge",
+  "issueNumber": 1,
+  "authorizedAuthors": [
+    "ngocnhanvo"
+  ],
+  "pollIntervalMs": 20000,
+  "browser": {
+    "enabled": false,
+    "apps": {
+      "ancotrading": {
+        "startUrl": "https://example.invalid/",
+        "allowedOrigins": [
+          "https://example.invalid"
+        ],
+        "exposeUiLabels": false,
+        "pages": {
+          "home": "https://example.invalid/"
+        }
+      },
+      "anco1": {
+        "startUrl": "https://example.invalid/",
+        "allowedOrigins": [
+          "https://example.invalid"
+        ],
+        "exposeUiLabels": false,
+        "pages": {
+          "home": "https://example.invalid/"
+        }
+      },
+      "anhiepluc": {
+        "startUrl": "https://example.invalid/",
+        "allowedOrigins": [
+          "https://example.invalid"
+        ],
+        "exposeUiLabels": false,
+        "pages": {
+          "home": "https://example.invalid/"
+        }
+      }
+    }
+  },
+  "desktop": {
+    "enabled": true,
+    "deniedProcesses": []
+  },
+  "updates": {
+    "enabled": true
+  },
+  "browserBridge": {
+    "enabled": true,
+    "port": 17761,
+    "deniedSites": []
+  }
+}
