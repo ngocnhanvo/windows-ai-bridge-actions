@@ -103,7 +103,7 @@ async function fixture({ribbon=false,printControls=false,anco1=false}={}){
     getComputedStyle:el=>({display:'block',visibility:'visible',opacity:el.opacity||'1'}),
     CSS:{escape:x=>x},URL,crypto:webcrypto,TextEncoder};
   const operate=runInNewContext(source.slice(start,end)+'\noperateControls',scope);
-  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf,FakeElement,HTMLInputElement,document};
+  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf,FakeElement,HTMLInputElement,HTMLButtonElement,document};
 }
 
 test('extension enumerates controls, then clicks exact matching safe link',async()=>{
@@ -646,4 +646,40 @@ test('footer diagnostics are fixed enums only and do not grant execution',async(
     assert.equal(result.code,'ACTION_BLOCKED');
   }
   assert.equal(variant.clicked+unknown.clicked,0);
+});
+
+test('reviewed transfer modal isolates its controls and only allows dismissal',async()=>{
+  const f=await fixture({anco1:true}),targetSite='http://localhost/anco1/';
+  const wrapper=new f.FakeElement('div'),body=new f.FakeElement('div',{id:'dlg_gridSmall'});
+  const msg=new f.FakeElement('div',{},'Bạn muốn xác nhận phiếu này?');
+  const grid=new f.FakeElement('table',{id:'gridMD_00_PVCNoiBo_PDN'});
+  const pane=new f.FakeElement('div');
+  const ok=new f.HTMLButtonElement('Đồng ý'),close=new f.HTMLButtonElement('Thoát');
+  ok.id='btn-ok';close.id='btn-close';
+  wrapper.matches=s=>s==='.ui-dialog';
+  wrapper.querySelector=s=>({'#dlg_gridSmall':body,'#btn-ok':ok,'#btn-close':close}[s]||null);
+  body.querySelector=s=>s==='.dlg_content'?msg:null;
+  grid.matches=s=>s==='table.ui-jqgrid-btable';
+  for(const el of [ok,close])el.closest=s=>s==='.ui-dialog'?wrapper:s==='.ui-dialog-buttonpane'?pane:null;
+  f.nodes.push(ok,close);
+  f.document.querySelector=s=>s==='#gridMD_00_PVCNoiBo_PDN'?grid:null;
+  let opened=true;
+  f.document.querySelectorAll=s=>s==='.ui-dialog'?(opened?[wrapper]:[]):f.nodes;
+  close.click=()=>{close.clicked++;opened=false;};
+  const list=await f.operate({kind:'controls',targetSite});
+  assert.equal(list.controls.length,2);
+  assert.match(list.controls[0].label,/Đồng ý \[review required\]$/);
+  assert.match(list.controls[1].label,/Thoát \[open\]$/);
+  const cmd={kind:'click',targetSite,pageToken:list.pageToken};
+  assert.equal((await f.operate({...cmd,controlId:list.controls[0].id})).code,'ACTION_BLOCKED');
+  assert.equal(ok.clicked,0);
+  close.disabled=true;
+  const disabled=await f.operate({kind:'controls',targetSite});
+  assert.match(disabled.controls[1].label,/\[review required\]$/);
+  assert.equal((await f.operate({...cmd,pageToken:disabled.pageToken,controlId:disabled.controls[1].id})).code,'ACTION_BLOCKED');
+  close.disabled=false;
+  assert.equal((await f.operate({...cmd,controlId:list.controls[1].id})).code,'CONTROL_CLICKED');
+  assert.equal(close.clicked,1);
+  assert.equal(f.save.clicked,0);
+  assert.equal((await f.operate({...cmd,controlId:list.controls[1].id})).code,'PAGE_CHANGED');
 });

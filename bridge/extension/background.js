@@ -279,6 +279,37 @@ async function operateControls(task) {
   // Discover the server-generated ad_case icons generically. Never evaluate
   // arbitrary onclick text; allow only reviewed dialog openers and refresh.
   const footerSelector='span.img_btnmacdinh[onclick][title],img.img_btnmacdinh[onclick][title]';
+  // Only the two reviewed local transfer dialogs are recognized. Never
+  // execute their submit button or expose arbitrary dialog content.
+  function ancoTransferDialog(){
+    if(!anco1Scope())return null;
+    const dialogs=Array.from(document.querySelectorAll('.ui-dialog'))
+      .filter(d=>d.matches?.('.ui-dialog')&&visible(d));
+    if(dialogs.length!==1)return null;
+    const wrapper=dialogs[0], body=wrapper.querySelector?.('#dlg_gridSmall');
+    if(!body||!visible(body))return null;
+    const message=body.querySelector?.('.dlg_content');
+    const msg=String(message?.textContent||'').replace(/\s+/g,' ').trim();
+    const confirm=msg==='Bạn muốn xác nhận phiếu này?';
+    const effect=msg.includes('Vui lòng kiểm tra lại thông tin trước khi Hiệu Lực')&&
+      !!body.querySelector?.('#txtNgayChuyen')&&!!body.querySelector?.('#chkHL0');
+    if(!confirm&&!effect)return null;
+    const grid=document.querySelector(confirm?'#gridMD_00_PVCNoiBo_PDN':'#gridMD_00_PVCNoiBo');
+    if(!grid?.matches?.('table.ui-jqgrid-btable')||!visible(grid))return null;
+    return {wrapper,body,name:confirm?'Xác nhận phiếu vận chuyển':'Hiệu lực phiếu vận chuyển'};
+  }
+  function ancoTransferButton(el,dialog=ancoTransferDialog()){
+    if(!dialog||!(el instanceof HTMLButtonElement)||!visible(el)||
+       el.closest('.ui-dialog')!==dialog.wrapper||!el.closest('.ui-dialog-buttonpane')||
+       dialog.wrapper.querySelector?.('#'+el.id)!==el||el.hasAttribute('onclick'))return null;
+    const caption=String(el.innerText||el.textContent||'').trim();
+    const close=el.id==='btn-close'&&caption==='Thoát';
+    if(!close&&!(el.id==='btn-ok'&&caption==='Đồng ý'))return null;
+    const busy=Array.from(dialog.body.querySelectorAll?.('.nhan_loading')||[]).some(visible);
+    const allowed=close&&!busy&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&
+      !el.classList?.contains('ui-state-disabled');
+    return {allowed,label:dialog.name+' — '+caption+(allowed?' [open]':' [review required]')};
+  }
   function ancoFooter(el){
     if(!anco1Scope() || !el?.matches?.(footerSelector) ||
        !el.closest('.div-left-mouse') ||
@@ -354,6 +385,10 @@ async function operateControls(task) {
   }
 
   function label(el) {
+    if(el instanceof HTMLButtonElement&&el.closest('.ui-dialog')){
+      const button=ancoTransferButton(el);
+      if(button)return button.label;
+    }
     const footer=ancoFooter(el);
     if(footer)return footer.title+(footer.level!==null?' ['+(footer.level==='0'?'Master':'Detail '+footer.level)+']':'')+(footer.disabled?' [disabled]':footer.allowed?' [open]':(footer.diagnostic?' ['+footer.diagnostic+']':'')+' [review required]');
     const page=pagerState(el);
@@ -511,7 +546,9 @@ async function operateControls(task) {
       (!localAnco1 || (!['gridinfo','gridrow','gridcheck'].includes(x.kind) &&
          !x.el.closest?.('div.ui-jqgrid-pager')?.id?.match(/^pagergridMD_00_(?:DVTJQGS|DSDHJQGS)$/))));
     const reserved=[...featured.slice(0,18),...grids,...gridRows,...gridChecks,...pageControls];
-    const entries=localAnco1 && grids.length ?
+    const transferDialog=ancoTransferDialog();
+    const entries=transferDialog ? ordinary.filter(x=>ancoTransferButton(x.el,transferDialog)).slice(0,MAX) :
+      localAnco1 && grids.length ?
       [...rest.slice(0,Math.max(0,MAX-reserved.length)),...reserved].slice(0,MAX) :
       grids.length ?
       [...rest.slice(0,24),...featured.slice(0,18),...rest.slice(24,37),...grids,
@@ -684,6 +721,15 @@ async function operateControls(task) {
   }
 
   if(task.kind==='click'){
+    const transferDialog=ancoTransferDialog();
+    if(transferDialog){
+      const button=ancoTransferButton(el,transferDialog);
+      if(!button?.allowed)return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
+      el.click();
+      return {status:'ok',code:'CONTROL_CLICKED',controlId:task.controlId,url:beforeUrl};
+    }
+    if(anco1Scope()&&el.id==='btn-ok'&&el.closest('.ui-dialog'))
+      return {status:'unavailable',code:'ACTION_BLOCKED',url:beforeUrl};
     if(chosen.kind==='gridfooter'){
       const footer=ancoFooter(el);
       if(!footer||footer.disabled||!footer.allowed)
