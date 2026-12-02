@@ -310,12 +310,38 @@ async function operateControls(task) {
       }
     }
     if(refresh&&id==='img_btnrefresh')allowed=true;
-    return {title,handler,id,disabled:!!disabled,allowed:!!allowed};
+
+    // Fixed-enum diagnostics for the reviewed footer labels only. No raw
+    // onclick, arbitrary function names, cell values or IDs leave the tab.
+    let diagnostic='';
+    if(!allowed&&!disabled&&['làm mới dữ liệu','xác nhận phiếu vận chuyển','hiệu lực'].includes(title.toLowerCase())){
+      const shape=/^(click_refresh|CA01XacNhanVCNB_MD00PVCNoiBoPDN|CA_01_XuLyVanChuyen)\s*\(([^()]*)\)\s*;?$/.exec(handler);
+      const pieces=shape?shape[2].split(',').map(x=>x.trim()):[];
+      const tag=(x)=>{
+        if(/^tengrid[012]?$/.test(x))return 'G'+(x.slice(7)||'X');
+        if(/^['"]gridMD_[A-Za-z0-9_]+['"]$/.test(x))return 'L';
+        if(x==='null')return 'N';
+        if(/^id_parent[012]?$/.test(x))return 'P'+(x.slice(9)||'X');
+        if(/^'[A-Za-z0-9_]+'$/.test(x))return 'Q';
+        if(/^"[A-Za-z0-9_]+"$/.test(x))return 'D';
+        if(/^Form_infor[012]?$/.test(x))return 'F'+(x.slice(10)||'X');
+        if(/^Model_infor[012]?$/.test(x))return 'M'+(x.slice(11)||'X');
+        if(/^load_stt[012]?$/.test(x))return 'S'+(x.slice(8)||'X');
+        return 'X';
+      };
+      const kind=shape?({click_refresh:'R',CA01XacNhanVCNB_MD00PVCNoiBoPDN:'C',CA_01_XuLyVanChuyen:'E'}[shape[1]]):'X';
+      const caseCode=pieces[2]&&/^'[A-Za-z0-9_]+'$/.test(pieces[2])?pieces[2].slice(1,-1):null;
+      const ik=id==='img_btnrefresh'||(caseCode&&id==='img_btn'+caseCode)?'I1':
+        id==='img_btn2refresh'||(caseCode&&id==='img_btn2'+caseCode)?'I2':'IX';
+      const scope=el.closest('.ui-jqgrid')?'B':el.closest('.ui-jqgrid-pager')?'P':'X';
+      diagnostic=kind+':'+(pieces.length>6?'many':pieces.map(tag).join('-')||'X')+':'+ik+':'+scope;
+    }
+    return {title,handler,id,disabled:!!disabled,allowed:!!allowed,diagnostic};
   }
 
   function label(el) {
     const footer=ancoFooter(el);
-    if(footer)return footer.title+(footer.disabled?' [disabled]':footer.allowed?' [open]':' [review required]');
+    if(footer)return footer.title+(footer.disabled?' [disabled]':footer.allowed?' [open]':(footer.diagnostic?' ['+footer.diagnostic+']':'')+' [review required]');
     const page=pagerState(el);
     if(page)return page.gridId+' page '+page.page+'/'+page.total;
     const step=pagerButton(el);

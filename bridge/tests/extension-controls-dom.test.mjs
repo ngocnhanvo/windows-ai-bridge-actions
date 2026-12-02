@@ -565,3 +565,30 @@ test('Anco1 discovers generic case footer and blocks unreviewed execution',async
   const stale=await f.operate({kind:'click',targetSite,pageToken:list.pageToken,controlId:footers[0].id});
   assert.equal(stale.code,'PAGE_CHANGED');
 });
+
+
+test('footer diagnostics are fixed enums only and do not grant execution',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  const container=new f.FakeElement('div');
+  const make=(id,title,handler)=>{
+    const el=new f.FakeElement('span',{id,title,onclick:handler});
+    el.matches=s=>s==='span.img_btnmacdinh[onclick][title],img.img_btnmacdinh[onclick][title]';
+    el.closest=s=>s==='.div-left-mouse'?container:null;
+    return el;
+  };
+  const variant=make('img_btn2refresh','Làm mới dữ liệu',"click_refresh('gridMD_00_PRIVATE')");
+  const unknown=make('img_btnPRIVATE','Xác Nhận Phiếu Vận Chuyển',"private_function('private_value')");
+  f.nodes.push(variant,unknown);
+  const list=await f.operate({kind:'controls',targetSite});
+  const footers=list.controls.filter(x=>x.kind==='gridfooter');
+  assert.equal(footers.length,2);
+  assert.match(footers[0].label,/\[R:L:I2:X\] \[review required\]$/);
+  assert.match(footers[1].label,/\[X:X:IX:X\] \[review required\]$/);
+  assert.doesNotMatch(JSON.stringify(footers),/PRIVATE|private_function|private_value/);
+  for(const footer of footers){
+    const result=await f.operate({kind:'click',targetSite,pageToken:list.pageToken,controlId:footer.id});
+    assert.equal(result.code,'ACTION_BLOCKED');
+  }
+  assert.equal(variant.clicked+unknown.clicked,0);
+});
