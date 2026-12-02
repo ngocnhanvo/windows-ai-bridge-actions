@@ -100,10 +100,10 @@ async function fixture({ribbon=false,printControls=false,anco1=false}={}){
   const scope={HTMLAnchorElement,HTMLButtonElement,HTMLInputElement,
     HTMLTextAreaElement,HTMLSelectElement,Event,document,
     location:{origin:'http://localhost',pathname:path},
-    getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
+    getComputedStyle:el=>({display:'block',visibility:'visible',opacity:el.opacity||'1'}),
     CSS:{escape:x=>x},URL,crypto:webcrypto,TextEncoder};
   const operate=runInNewContext(source.slice(start,end)+'\noperateControls',scope);
-  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf};
+  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf,FakeElement,HTMLInputElement};
 }
 
 test('extension enumerates controls, then clicks exact matching safe link',async()=>{
@@ -282,4 +282,42 @@ test('Anco1 internal module navigation accepts only exact same-site content ASPX
     a=await f.operate({kind:'controls',targetSite});
     assert.equal(a.controls.some(x=>x.label==='Chi tiết'),false);
   }
+});
+
+test('Anco1 transparent jqGrid checkbox is recognized only in its visible real grid cell',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  const table=new f.FakeElement('table',{id:'gridMD_01_SAMPLE'});
+  const row=new f.FakeElement('tr',{id:'sample_row'});
+  const cell=new f.FakeElement('td');
+  const check=new f.HTMLInputElement('sample','checkbox');
+  check.id='jqg_'+table.id+'_'+row.id;
+  check.opacity='0';
+  check.checked=false;
+  check.click=()=>{check.clicked++;check.checked=!check.checked;};
+  table.matches=s=>s==='table.ui-jqgrid-btable';
+  table.querySelectorAll=s=>s==='tr.jqgrow'?[row]:s==='tr.jqgrow input.cbox[type="checkbox"]'?[check]:[];
+  table.closest=()=>null;
+  row.matches=s=>s==='tr.jqgrow';
+  row.closest=s=>s==='table.ui-jqgrid-btable'?table:null;
+  row.querySelector=s=>s==='input.cbox:checked'&&check.checked?check:null;
+  row.classList={contains:()=>false};
+  check.matches=s=>s==='input.cbox[type="checkbox"]';
+  check.closest=s=>s==='tr.jqgrow'?row:s==='td'?cell:null;
+  f.nodes.push(table,row,check,cell);
+  let a=await f.operate({kind:'controls',targetSite});
+  let item=a.controls.find(x=>x.kind==='gridcheck');
+  assert.ok(item);
+  assert.match(item.label,/unchecked/);
+  assert.equal((await f.operate({kind:'click',targetSite,controlId:item.id,pageToken:a.pageToken})).code,'CONTROL_CLICKED');
+  a=await f.operate({kind:'controls',targetSite});
+  assert.match(a.controls.find(x=>x.kind==='gridcheck').label,/\[checked\]/);
+  check.id='unrelated';
+  a=await f.operate({kind:'controls',targetSite});
+  assert.equal(a.controls.some(x=>x.kind==='gridcheck'),false);
+  check.id='jqg_'+table.id+'_'+row.id;
+  cell.opacity='0';
+  a=await f.operate({kind:'controls',targetSite});
+  assert.equal(a.controls.some(x=>x.kind==='gridcheck'),false);
+  assert.equal(check.clicked,1);
 });

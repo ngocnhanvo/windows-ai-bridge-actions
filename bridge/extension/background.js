@@ -251,8 +251,10 @@ async function operateControls(task) {
         row.getAttribute('aria-selected')==='true' ||
         !!row.querySelector('input.cbox:checked')).length;
       const multi=!!el.closest('.ui-jqgrid')?.querySelector('th[id$="_cb"]');
-      return 'Grid '+(el.id||'unknown')+': '+rows.length+' rows, '+selected+
+      const full='Grid '+(el.id||'unknown')+': '+rows.length+' rows, '+selected+
         ' selected, multiselect '+(multi?'yes':'no');
+      return full.length<=64?full:'Grid '+(el.id||'unknown')+': '+rows.length+
+        ' rows, '+selected+' sel, multi '+(multi?'yes':'no');
     }
     if(el.matches?.('tr.jqgrow')){
       const table=el.closest('table.ui-jqgrid-btable');
@@ -289,7 +291,22 @@ async function operateControls(task) {
     const r=el.getBoundingClientRect();
     if(r.width<2||r.height<2)return false;
     const cs=getComputedStyle(el);
-    return cs.visibility!=='hidden'&&cs.display!=='none'&&cs.opacity!=='0';
+    if(cs.visibility==='hidden'||cs.display==='none')return false;
+    if(cs.opacity!=='0')return true;
+    // Anco1 intentionally makes native jqGrid checkboxes transparent and
+    // paints the selection marker in the visible cell (css/style.css).
+    // Do not generalize this exception to other invisible controls.
+    if(origin!=='http://localhost' ||
+       location.pathname.toLowerCase()!=='/anco1/mainpage.aspx' ||
+       desired.pathname.toLowerCase()!=='/anco1/' ||
+       !el.matches?.('input.cbox[type="checkbox"]') ||
+       !(el instanceof HTMLInputElement) || el.disabled)return false;
+    const row=el.closest('tr.jqgrow');
+    const table=row?.closest('table.ui-jqgrid-btable');
+    const cell=el.closest('td');
+    return !!(row?.id && table?.id && cell &&
+       el.id==='jqg_'+table.id+'_'+row.id &&
+       visible(cell) && visible(row) && visible(table));
   }
   function kind(el){
     if(isPrintToolbar(el))return 'printmenu';
