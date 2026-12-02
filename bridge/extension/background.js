@@ -175,6 +175,18 @@ async function operateControls(task) {
     const handler=String(el.getAttribute('onclick')||'').trim();
     const group=el.matches?.('.menu_td_menuchinh div[id^="div_"][onclick]');
     const leaf=el.matches?.('.menu_td_menuchinh td[id^="td_"][onclick]');
+    const nested=el.matches?.('.cl_td_module span[id^="span_"][onclick]');
+    if(nested){
+      const parsed=/^loadModule\(\s*'(MD_[A-Za-z0-9_]{1,76})'\s*,\s*'([^'\\\r\n]{1,300})'\s*,\s*'([012])'\s*,\s*'([^'\\\r\n]{1,180})'\s*\)\s*;?$/.exec(handler);
+      if(!parsed || el.id!=='span_'+parsed[1])return null;
+      try{
+        const target=new URL(parsed[2],document.baseURI);
+        if(target.origin!==origin || target.username || target.password ||
+           target.search || target.hash ||
+           !/^\/anco1\/View\/Menu\/Content\/[A-Za-z0-9_/-]+\.aspx$/i.test(target.pathname))return null;
+      }catch{return null;}
+      return {label:String(el.innerText||el.textContent||''),fingerprint:handler};
+    }
     if(!group&&!leaf)return null;
     const parsed=group
       ? /^loadMenucon\(\s*'([A-Za-z0-9_]{1,80})'\s*,\s*'([^'\\\r\n]{1,180})'\s*\)\s*;?$/.exec(handler)
@@ -301,7 +313,7 @@ async function operateControls(task) {
     return null;
   }
   function collect() {
-    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
+    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
       .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
     // Reserve a few controls for live jqGrid structure and safe row selection,
     // while keeping the existing 2-stage ribbon and detail tabs accessible.

@@ -258,3 +258,28 @@ test('Anco1 jqGrid text filter emits keydown only in a search header',async()=>{
   await other.operate({kind:'fill',targetSite:site,controlId:'c1',pageToken:a.pageToken,value:'WAB_TEST'});
   assert.deepEqual(other.field.events,['input','change']);
 });
+
+test('Anco1 internal module navigation accepts only exact same-site content ASPX handler',async()=>{
+  const f=await fixture({anco1:true});
+  const targetSite='http://localhost/anco1/';
+  const nested=f.leaf;
+  nested.id='span_MD_01_SAMPLE';
+  nested.attributes.onclick="loadModule('MD_01_SAMPLE','View/Menu/Content/Module/MD_01_SAMPLE.aspx','1','Chi tiết')";
+  nested.matches=s=>s==='.cl_td_module span[id^="span_"][onclick]';
+  nested.getBoundingClientRect=()=>({width:120,height:25});
+  nested.innerText='Chi tiết';
+  let a=await f.operate({kind:'controls',targetSite});
+  let item=a.controls.find(x=>x.kind==='module'&&x.label==='Chi tiết');
+  assert.ok(item);
+  assert.equal((await f.operate({kind:'click',targetSite,controlId:item.id,pageToken:a.pageToken})).code,'CONTROL_CLICKED');
+  assert.equal(nested.clicked,1);
+  for(const bad of [
+    "loadModule('MD_01_SAMPLE','https://other.example/View/Menu/Content/Module/MD_01_SAMPLE.aspx','1','Chi tiết')",
+    "loadModule('MD_01_SAMPLE','Controller/Delete.ashx','1','Chi tiết')",
+    "loadModule('MD_01_SAMPLE','View/Menu/Content/Module/MD_01_SAMPLE.aspx','1','Chi tiết');alert(1)",
+    "loadModule('MD_OTHER','View/Menu/Content/Module/MD_01_SAMPLE.aspx','1','Chi tiết')"]){
+    nested.attributes.onclick=bad;
+    a=await f.operate({kind:'controls',targetSite});
+    assert.equal(a.controls.some(x=>x.label==='Chi tiết'),false);
+  }
+});
