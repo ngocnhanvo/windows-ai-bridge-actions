@@ -32,7 +32,7 @@ function gridValue(value){
   return {state:'ok',value:v};
 }
 
-const GRID_ID=/^gridMD_[A-Za-z0-9_]{1,76}$/;
+const GRID_ID=/^[A-Za-z_][A-Za-z0-9_.:-]{0,100}$/;
 const GRID_KEY=/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
 
 export function sanitizeBrowserControlResult(raw, config, command) {
@@ -49,7 +49,10 @@ export function sanitizeBrowserControlResult(raw, config, command) {
   try {
     url=new URL(raw.url);
     site=new URL(command.site);
-    if(url.origin!==site.origin || !url.pathname.startsWith(site.pathname) ||
+    const pathMatches=site.hostname.toLowerCase()==='localhost'
+      ?url.pathname.toLowerCase().startsWith(site.pathname.toLowerCase())
+      :url.pathname.startsWith(site.pathname);
+    if(url.origin!==site.origin || !pathMatches ||
        isSiteDenied(url.href,config.browserBridge.deniedSites)) throw Error('OUT_OF_SCOPE');
   } catch { return {status:'denied',result:{code:'CONTROL_SITE_MISMATCH'}}; }
   const path=url.pathname.slice(0,180).replace(/\b[0-9a-f]{24,}\b/gi,'[id]');
@@ -74,9 +77,8 @@ export function sanitizeBrowserControlResult(raw, config, command) {
     }};
   }
   if(command.action==='browser.menu.open'){
-    const allowedSite=['http://localhost/anco1/','http://localhost/ancotrading/'].includes(command.site);
     const grids=raw.gridIds;
-    if(!allowedSite||raw.code!=='MENU_OPENED'||raw.menuLabel!==command.menuLabel||
+    if(raw.code!=='MENU_OPENED'||raw.menuLabel!==command.menuLabel||
        !Array.isArray(grids)||grids.length>6||new Set(grids).size!==grids.length||
        grids.some(x=>typeof x!=='string'||!GRID_ID.test(x)))
       return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};
@@ -88,14 +90,7 @@ export function sanitizeBrowserControlResult(raw, config, command) {
   }
   if(['browser.grid.schema','browser.grid.read'].includes(command.action)){
     const fail=()=>({status:'error',result:{code:'BAD_GRID_RESPONSE'}});
-    const ancoPage=command.site==='http://localhost/anco1/' &&
-      url.pathname.toLowerCase()==='/anco1/mainpage.aspx';
-    const ahlOrderSchema=command.action==='browser.grid.schema' &&
-      command.site==='http://localhost/anhiepluc/' &&
-      url.pathname.toLowerCase()==='/anhiepluc/mainpage.aspx' &&
-      ['gridMD_00_DSDHJQGS','gridMD_01_DDSDHJQGS'].includes(raw.gridId);
-    if((!ancoPage&&!ahlOrderSchema)||url.origin!=='http://localhost'||
-       raw.controlId!==command.controlId||
+    if(raw.controlId!==command.controlId||
        typeof raw.gridId!=='string'||!GRID_ID.test(raw.gridId)||raw.gridId.endsWith('_frozen')||
        !PAGE_TOKEN.test(raw.gridToken??'')||!Array.isArray(raw.columns)||
        raw.columns.length<1||raw.columns.length>128)return fail();
