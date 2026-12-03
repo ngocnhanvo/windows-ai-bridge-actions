@@ -225,7 +225,7 @@ async function getTargetTab(targetSite=null) {
     const [all,session,state]=await Promise.all([
       chrome.tabs.query({}),
       chrome.storage.session.get(['pinnedTabs','pinnedSiteTabs']),
-      chrome.storage.local.get(['pinnedSitePrefixes','strictPinnedSites'])
+      chrome.storage.local.get(['pinnedSitePrefixes','strictPinnedSites','pinnedTabId'])
     ]);
     const ids=new Set([
       ...(Array.isArray(session.pinnedTabs)?session.pinnedTabs.filter(Number.isInteger):[]),
@@ -234,6 +234,20 @@ async function getTargetTab(targetSite=null) {
     const pinned=all.filter(tab=>ids.has(tab.id)&&availableTab(tab)&&matchesTarget(tab.url,targetSite));
     if(pinned.length===1)return pinned[0];
     if(pinned.length>1)return null;
+
+    // Migrate the explicit pre-generic pinnedTabId. This is user-authorized
+    // state from older Bridge versions, not an arbitrary matching open tab.
+    if(Number.isInteger(state.pinnedTabId)){
+      const legacyPinned=all.find(tab=>tab.id===state.pinnedTabId&&
+        availableTab(tab)&&matchesTarget(tab.url,targetSite));
+      if(legacyPinned){
+        await Promise.all([
+          chrome.storage.session.set({pinnedTabs:[...new Set([...(session.pinnedTabs||[]),legacyPinned.id])]}),
+          chrome.storage.local.set({pinnedSitePrefixes:{...(state.pinnedSitePrefixes||{}),[targetSite]:true}})
+        ]);
+        return legacyPinned;
+      }
+    }
 
     // Extension reload may clear session IDs. Recover only a site prefix that
     // the user explicitly pinned before, and only when one matching tab exists
