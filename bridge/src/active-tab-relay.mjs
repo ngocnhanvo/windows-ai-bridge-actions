@@ -60,7 +60,7 @@ export class ActiveTabRelay {
   headers(res) {
     res.setHeader('Access-Control-Allow-Origin',EXTENSION_ORIGIN);
     res.setHeader('Vary','Origin');
-    res.setHeader('Access-Control-Allow-Headers','Content-Type, X-WAB-Client, X-WAB-Token, X-WAB-Browser, X-WAB-Session, X-WAB-Features, X-WAB-Profile, X-WAB-Profile-Instance, X-WAB-Window, X-WAB-Targets');
+    res.setHeader('Access-Control-Allow-Headers','Content-Type, X-WAB-Client, X-WAB-Token, X-WAB-Browser, X-WAB-Session, X-WAB-Features, X-WAB-Profile, X-WAB-Profile-Instance, X-WAB-Window, X-WAB-Targets, X-WAB-Anco1-Pdf-Children');
     res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
     res.setHeader('Access-Control-Allow-Private-Network','true');
     res.setHeader('Cache-Control','no-store');
@@ -137,7 +137,12 @@ export class ActiveTabRelay {
       const profileInstanceValid=/^[a-f0-9]{32}$/.test(profileInstanceId);
       const windowBound=req.headers['x-wab-window']==='bound';
       const targets=String(req.headers['x-wab-targets']??'').split(',').filter(x=>['anco1','ancotrading'].includes(x));
-      this.clients.set(clientId,{browser,profile:profileValid?profile:null,profileInstanceId:profileInstanceValid?profileInstanceId:null,windowBound,targets:[...new Set(targets)].sort(),lastPoll:this.now()});
+      const countHeader=req.headers['x-wab-anco1-pdf-children'];
+      // Untrusted client metadata is strictly bounded; never accept paths,
+      // PDF details, or tab identifiers from this header.
+      const pdfChildWindows=typeof countHeader==='string'&&/^(?:[0-9]|1[0-6])$/.test(countHeader)
+        ?Number(countHeader):0;
+      this.clients.set(clientId,{browser,profile:profileValid?profile:null,profileInstanceId:profileInstanceValid?profileInstanceId:null,windowBound,targets:[...new Set(targets)].sort(),pdfChildWindows,lastPoll:this.now()});
       for(const [id,job] of this.pending) {
         if(job.profile && (!profileValid || profile!==job.profile || !windowBound)) continue;
         if(job.targetTag && !targets.includes(job.targetTag)) continue;
@@ -218,7 +223,7 @@ export class ActiveTabRelay {
     const age=(timestamp)=>timestamp>0?Math.max(0,Math.floor((this.now()-timestamp)/1000)):null;
     const clients=[...this.clients.entries()]
       .filter(([,c])=>this.now()-c.lastPoll<80000)
-      .map(([id,c])=>({client:id.slice(0,8),browser:c.browser,profile:c.profile,profileInstance:c.profileInstanceId?.slice(0,8)??null,windowBound:c.windowBound,targets:c.targets??[],secondsSincePoll:age(c.lastPoll)}))
+      .map(([id,c])=>({client:id.slice(0,8),browser:c.browser,profile:c.profile,profileInstance:c.profileInstanceId?.slice(0,8)??null,windowBound:c.windowBound,targets:c.targets??[],pdfChildWindows:c.pdfChildWindows??0,secondsSincePoll:age(c.lastPoll)}))
       .sort((a,b)=>String(a.profile??'').localeCompare(String(b.profile??'')));
     return {status:'ok',result:{
       code:'BROWSER_RELAY_RUNNING',
@@ -232,7 +237,7 @@ export class ActiveTabRelay {
       pendingJobs:this.pending.size,
       port:this.port,
       clients,
-      note:'Local relay metadata only; profile aliases and binding state, no URLs, tabs, cookies or page data'
+      note:'Local relay metadata only; profile aliases, binding state and PDF popup count; no URLs, tab IDs, cookies or page data'
     }};
   }
 

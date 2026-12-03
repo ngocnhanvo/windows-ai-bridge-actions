@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "7b914df9ef2a718451c7de659d25e1496a80309e",
-  "note": "Reviewed ANCO Local Agent v0.9.10: passive strict child PDF window tracking (pinned opener, localhost exact path), no focus change or printing",
+  "originCommit": "8c9561a4185147944146567b12542e17c8a2c80a",
+  "note": "Reviewed ANCO Agent v0.9.10: passive child PDF popup tracking plus bounded popup count via loopback relay; no PDF URLs or tab IDs exported",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,7 +10,7 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "1c6c7345b0c21cd38393620ec95350465b48c4e4"
+      "sha1": "fb75119883e2eacc6e7cec457176d157f96ad112"
     },
     {
       "path": "extension/manifest.json",
@@ -110,7 +110,7 @@
     },
     {
       "path": "src/active-tab-relay.mjs",
-      "sha1": "b8c7d073d67be50d2c589e9fa64268326a3ce2b1"
+      "sha1": "73b86d30e1c62ae18517b912fd5c58fcde5a1224"
     },
     {
       "path": "src/agent.mjs",
@@ -194,7 +194,7 @@
     },
     {
       "path": "tests/active-tab.test.mjs",
-      "sha1": "e1083b8f1225ae99fbc8820e4c3c22d0a05a2751"
+      "sha1": "f81f2a972f671da0e7ca825502da2e1e4bfb95af"
     },
     {
       "path": "tests/anco1-transfer.test.mjs",

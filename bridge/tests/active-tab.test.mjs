@@ -287,3 +287,28 @@ test('bind selects only the connected Chrome client advertising the requested ta
     assert.deepEqual(await future,{status:'ok',result:{code:'WINDOW_BOUND',profile:'main',windowBound:true}});
   }finally{await relay.close();}
 });
+
+test('bridge status reports only bounded Anco1 PDF child count, never child details',async()=>{
+  const relay=new ActiveTabRelay(config,{port:0});
+  await relay.start();
+  try{
+    const response=await fetchLocal(relay.port,'/v1/connect',{
+      Origin:EXTENSION_ORIGIN,'X-WAB-Client':'v1'
+    });
+    const {token}=await response.json();
+    const base=clientHeaders(token);
+    let result=await fetchLocal(relay.port,'/v1/poll',{
+      ...base,'X-WAB-Anco1-Pdf-Children':'2'
+    });
+    assert.equal(result.status,200);
+    assert.equal(relay.getStatus().result.clients[0].pdfChildWindows,2);
+    result=await fetchLocal(relay.port,'/v1/poll',{
+      ...base,'X-WAB-Anco1-Pdf-Children':'999'
+    });
+    assert.equal(result.status,200);
+    const status=relay.getStatus();
+    assert.equal(status.result.clients[0].pdfChildWindows,0);
+    assert.ok(!JSON.stringify(status).includes('example.pdf'));
+    assert.ok(!JSON.stringify(status).includes('url_pdf'));
+  }finally{await relay.close();}
+});

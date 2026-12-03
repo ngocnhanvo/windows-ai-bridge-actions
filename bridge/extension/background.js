@@ -11,6 +11,7 @@ let profileAlias = '';
 let profileInstanceId = '';
 let boundWindowId = null;
 let targetTags = [];
+let trackedPdfChildCount = 0;
 const BAD_SCHEMES = ['chrome:', 'edge:', 'chrome-extension:', 'about:', 'file:', 'data:', 'javascript:'];
 const ASSISTANT_DOMAINS = new Set(['chatgpt.com','chat.openai.com']);
 
@@ -23,6 +24,8 @@ function headers(authorized = true) {
     'X-WAB-Profile-Instance':profileInstanceId,
     'X-WAB-Window':Number.isInteger(boundWindowId)?'bound':'unbound',
     'X-WAB-Targets':targetTags.join(','),
+    // Count only: never send popup tab IDs, PDF URLs, or file names to GitHub.
+    'X-WAB-Anco1-Pdf-Children':String(trackedPdfChildCount),
     'X-WAB-Features':'target-site-v1,controls-v1,anco1-transfer-v2,profile-window-v1,target-tags-v1,profile-instance-v1',
     ...(authorized && token ? {'X-WAB-Token':token} : {})
   };
@@ -123,6 +126,7 @@ async function syncChildWindows(){
       .map(t=>({site:'anco1',kind:'pdf',parentTabId:parent.id,tabId:t.id,windowId:t.windowId}))
     :[];
   await chrome.storage.session.set({trackedChildWindows:children});
+  trackedPdfChildCount=children.length;
   return children;
 }
 // Serialize updates to avoid late onUpdated events overwriting a newer
