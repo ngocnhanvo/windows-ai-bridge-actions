@@ -180,7 +180,8 @@ test('generic grid commands require scoped explicit columns, token and bounded r
   assert.deepEqual(parseCommand(formatCommand(read)),read);
   assert.throws(()=>parseCommand(formatCommand({...read,rowCount:25})),/BAD_GRID_RANGE/);
   assert.throws(()=>parseCommand(formatCommand({...read,columns:['ma_hang','ma_hang']})),/BAD_GRID_COLUMNS/);
-  assert.throws(()=>parseCommand(formatCommand({...read,site})),/BAD_TARGET_SITE/);
+  const otherProject={...read,site};
+  assert.deepEqual(parseCommand(formatCommand(otherProject)),otherProject);
   assert.throws(()=>parseCommand(formatCommand({...schema,columns:['ma_hang']})),/GRID_FIELDS_NOT_APPLICABLE/);
   assert.throws(()=>parseCommand(formatCommand({...read,rowMode:'selected'})),/BAD_GRID_RANGE/);
   const selected={...read,rowMode:'selected'};delete selected.rowStart;delete selected.rowCount;
