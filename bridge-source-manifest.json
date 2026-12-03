@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "426159db6e0baafd7aa4f693d66f7bf4b6b5da65",
-  "note": "Reviewed Bridge v0.8.1: public Actions queue reads are anonymous; PAT is used only for result/status writes.",
+  "originCommit": "3efa5e6c346202135b340bc7d877e7dca4e02fb8",
+  "note": "Reviewed Bridge v0.8.2: public queue/commands/results are read from raw.githubusercontent.com; PAT is used only for sanitized result/status writes.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "64647fbe50738bc17b0a195b39089cafac7b2308"
+      "sha1": "693758d7fca47b1ad372d516d4566079cbe1a363"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -134,7 +134,7 @@
     },
     {
       "path": "src/github-actions.mjs",
-      "sha1": "8aadcf9455b93e99c3252bd46b5b34f589f70360"
+      "sha1": "9dddb759d4a9e78369ddd7250749059a88ace48b"
     },
     {
       "path": "src/github.mjs",
@@ -178,7 +178,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "797555dde211320641053023cbb3c28bc4884723"
+      "sha1": "dc672e160ebbb5d64573c9b5d348217968367f57"
     },
     {
       "path": "tests/browser-controls.test.mjs",
