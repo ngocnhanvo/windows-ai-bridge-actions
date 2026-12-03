@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-pvc1543-reselect-master-1796263629131","sessionId":"anco1-actions","status":"ok","result":{"code":"CONTROL_CLICKED","browser":"chrome","origin":"http://localhost","path":"/anco1/MainPage.aspx","controlId":"c45","note":"Click invoked in the browser; any business-side effect must be separately verified"}}
