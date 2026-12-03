@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-open-effect-1796264993470","sessionId":"anco1-actions","status":"ok","result":{"code":"CONTROL_CLICKED","browser":"chrome","origin":"http://localhost","path":"/anco1/MainPage.aspx","controlId":"c37","note":"Click invoked in the browser; any business-side effect must be separately verified"}}
