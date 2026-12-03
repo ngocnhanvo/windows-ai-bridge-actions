@@ -1,10 +1,11 @@
-# Close ONLY the currently active chrome://extensions tab after a verified Bridge reload.
-# Never closes an arbitrary webpage/tab and never launches or navigates Chrome.
+# Close only active chrome://extensions tabs after a verified Bridge reload.
+# Re-verifies the exact internal URL before every Ctrl+W and stops immediately
+# when the active tab is anything else. Never launches/navigates Chrome.
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
 
-function Reply([string]$status,[string]$code){
-  [pscustomobject]@{status=$status;code=$code}|ConvertTo-Json -Compress
+function Reply([string]$status,[string]$code,[int]$closed=0){
+  [pscustomobject]@{status=$status;code=$code;closed=$closed}|ConvertTo-Json -Compress
 }
 
 try{
@@ -20,45 +21,48 @@ public static class WabCloseExtensionsTab {
 }
 '@
 
-  $hwnd=[WabCloseExtensionsTab]::GetForegroundWindow()
-  if($hwnd -eq [IntPtr]::Zero){Reply 'unavailable' 'FOREGROUND_WINDOW_NOT_FOUND';exit 0}
-  [uint32]$pid=0
-  [void][WabCloseExtensionsTab]::GetWindowThreadProcessId($hwnd,[ref]$pid)
-  $proc=Get-Process -Id $pid -ErrorAction SilentlyContinue
-  if($null -eq $proc -or $proc.ProcessName -ine 'chrome'){
-    Reply 'unavailable' 'FOREGROUND_IS_NOT_CHROME';exit 0
+  function ActiveExtensionsTab {
+    $hwnd=[WabCloseExtensionsTab]::GetForegroundWindow()
+    if($hwnd -eq [IntPtr]::Zero){return $false}
+    [uint32]$chromePid=0
+    [void][WabCloseExtensionsTab]::GetWindowThreadProcessId($hwnd,[ref]$chromePid)
+    if($chromePid -eq 0){return $false}
+    $proc=Get-Process -Id $chromePid -ErrorAction SilentlyContinue
+    if($null -eq $proc -or $proc.ProcessName -ine 'chrome'){return $false}
+
+    $root=[System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+    if($null -eq $root){return $false}
+    $edits=$root.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants,
+      [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Edit))
+    foreach($edit in $edits){
+      try{
+        $label=[string]$edit.Current.Name
+        $automationId=[string]$edit.Current.AutomationId
+        if($label -notmatch '(?i)address|search bar|thanh \u0111\u1ecba ch\u1ec9|\u0111\u1ecba ch\u1ec9 v\u00e0 t\u00ecm ki\u1ebfm|omnibox' -and
+           $automationId -notmatch '(?i)omnibox'){continue}
+        $pattern=$null
+        if(-not $edit.TryGetCurrentPattern(
+          [System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){continue}
+        $value=[string]$pattern.Current.Value
+        if($value -match '^chrome://extensions/?([?#].*)?$'){return $true}
+      }catch{}
+    }
+    return $false
   }
 
-  $root=[System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
-  if($null -eq $root){Reply 'unavailable' 'CHROME_WINDOW_NOT_ACCESSIBLE';exit 0}
-
-  $verified=$false
-  $edits=$root.FindAll(
-    [System.Windows.Automation.TreeScope]::Descendants,
-    [System.Windows.Automation.PropertyCondition]::new(
-      [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-      [System.Windows.Automation.ControlType]::Edit))
-  foreach($edit in $edits){
-    try{
-      $label=[string]$edit.Current.Name
-      $automationId=[string]$edit.Current.AutomationId
-      if($label -notmatch '(?i)address|search bar|thanh \u0111\u1ecba ch\u1ec9|\u0111\u1ecba ch\u1ec9 v\u00e0 t\u00ecm ki\u1ebfm|omnibox' -and
-         $automationId -notmatch '(?i)omnibox'){continue}
-      $pattern=$null
-      if(-not $edit.TryGetCurrentPattern(
-        [System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){continue}
-      $value=[string]$pattern.Current.Value
-      if($value -match '^chrome://extensions/?([?#].*)?$'){$verified=$true;break}
-    }catch{}
+  $closed=0
+  for($i=0;$i -lt 8;$i++){
+    if(-not (ActiveExtensionsTab)){break}
+    [System.Windows.Forms.SendKeys]::SendWait('^w')
+    $closed++
+    Start-Sleep -Milliseconds 350
   }
 
-  if(-not $verified){
-    Reply 'unavailable' 'EXTENSIONS_TAB_NOT_ACTIVE';exit 0
-  }
-
-  [System.Windows.Forms.SendKeys]::SendWait('^w')
-  Start-Sleep -Milliseconds 300
-  Reply 'ok' 'EXTENSIONS_TAB_CLOSED'
+  if($closed -gt 0){Reply 'ok' 'EXTENSIONS_TAB_CLOSED' $closed}
+  else{Reply 'unavailable' 'EXTENSIONS_TAB_NOT_ACTIVE' 0}
 }catch{
-  Reply 'unavailable' 'EXTENSIONS_TAB_CLOSE_FAILED'
+  Reply 'unavailable' 'EXTENSIONS_TAB_CLOSE_FAILED' 0
 }
