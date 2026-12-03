@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-pvc1543-prepare-one-1796263554964","action":"browser.anco1.transfer.prepare","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:10:54.965Z","site":"http://localhost/anco1/","documentNumber":"PVC/01543/26","controlId":"c42","pageToken":"115c10f72a6fa7b39850cde2"}
+```
