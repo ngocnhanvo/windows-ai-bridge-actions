@@ -882,6 +882,16 @@ async function operateControls(task) {
     if(!target||target.length>96)return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
     let candidates=controls.filter(x=>x.kind==='module'&&
       String(x.label||'').replace(/\s+/g,' ').trim()===target&&!!moduleUrl(x.el));
+    // AHL's level-1 menu rows are pre-rendered inside display:none tables.
+    // Exact label-only navigation may select one such reviewed loadContent()
+    // row even while its parent group is collapsed; never accept arbitrary JS.
+    if(candidates.length===0 && desired.pathname.toLowerCase()==='/anhiepluc/' &&
+       location.pathname.toLowerCase()==='/anhiepluc/mainpage.aspx'){
+      candidates=Array.from(document.querySelectorAll('.menu_td_menuchinh td[id^="td_"][onclick]'))
+        .map(el=>({el,kind:'module',label:label(el),fingerprint:moduleUrl(el)}))
+        .filter(x=>anco1Menu(x.el)?.role==='leaf' && !!x.fingerprint &&
+          String(x.label||'').replace(/\s+/g,' ').trim()===target);
+    }
     if((anco1Scope() || (origin==='http://localhost' &&
        location.pathname.toLowerCase()==='/anhiepluc/mainpage.aspx' &&
        desired.pathname.toLowerCase()==='/anhiepluc/'))&&candidates.length>1){
