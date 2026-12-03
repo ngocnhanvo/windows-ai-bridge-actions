@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-pvc1543-postconfirm-1796263042981","action":"browser.anco1.transfer.status","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:02:22.981Z","site":"http://localhost/anco1/","documentNumber":"PVC/01543/26"}
+```
