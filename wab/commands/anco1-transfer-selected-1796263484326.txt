@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-transfer-selected-1796263484326","action":"browser.grid.read","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:09:44.326Z","site":"http://localhost/anco1/","controlId":"c43","pageToken":"115c10f72a6fa7b39850cde2","gridToken":"698f5583aa36c94327d43176","columns":["sochungtu","tukho","denkho"],"rowMode":"selected"}
+```
