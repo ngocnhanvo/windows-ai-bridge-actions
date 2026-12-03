@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "8b63d582a578e51fe0a041f5a7cada3cac76127a",
-  "note": "Reviewed Bridge v0.8.4: immutable Actions queue head resolved by fixed git ls-remote; queue reads use raw commit SHA; PAT only writes sanitized results.",
+  "originCommit": "4db4866481036692335a53b0a57fdb10da673817",
+  "note": "Reviewed Bridge v0.8.5: transfer detail guard ignores jqGrid records-count drift when page is 1/1, keeps exact master/detail linkage, and reports bounded diagnostic reason.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "a74f46514e371365417d4e1080907d2db8f33959"
+      "sha1": "c959566009c70c296be071b8ffd85f6654bb5fa8"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "e812ad0ab5a201f36ac527743e7341916cbfd439"
+      "sha1": "959257f3c3b823be93637f8cbe057a20db298af5"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "7e9afc48f8964645907e3bed1a15caee14e03b6a"
+      "sha1": "f102992a466ecedf8de3ed91783c8dfc7f8a103e"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -102,7 +102,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "751ddf4d4bc410908d602dafcea03361f5b7c9df"
+      "sha1": "2fd879fef58c087a83a3be02cdb467bb1a262885"
     },
     {
       "path": "src/browser-site-policy.mjs",
