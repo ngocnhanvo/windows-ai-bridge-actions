@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-pvc1543-confirm-1796262996688","sessionId":"anco1-actions","status":"ok","result":{"code":"TRANSFER_SUBMIT_CLICKED","controlId":"c0","note":"UI action only; refresh and verify status before proceeding"}}
