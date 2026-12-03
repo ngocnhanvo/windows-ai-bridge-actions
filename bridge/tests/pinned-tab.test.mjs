@@ -4,22 +4,23 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
 const script=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
+
 function selectorFixture(){
   const tabs=[
     {id:101,windowId:7,url:'http://localhost/anco1/MainPage.aspx',active:false,lastAccessed:12},
     {id:102,windowId:7,url:'http://localhost/anco1/MainPage.aspx',active:true,lastAccessed:42},
-    {id:103,windowId:7,url:'https://example.com/',active:false,lastAccessed:2}
+    {id:103,windowId:7,url:'http://localhost/new-project/Home.aspx',active:false,lastAccessed:2}
   ];
-  const local={strictPinnedSites:{anco1:true}};
-  const session={pinnedSiteTabs:{anco1:101}};
+  const local={pinnedSitePrefixes:{'http://localhost/anco1/':true}};
+  const session={pinnedTabs:[101],pinnedSiteTabs:{}};
   const chrome={
     tabs:{
       get:async id=>{const found=tabs.find(t=>t.id===id);if(!found)throw Error('closed');return found;},
-      query:async arg=>arg.active?tabs.filter(t=>t.active):tabs
+      query:async arg=>arg?.active?tabs.filter(t=>t.active):tabs
     },
     storage:{
       local:{get:async()=>local,set:async patch=>Object.assign(local,patch),remove:async()=>{}},
-      session:{get:async()=>session}
+      session:{get:async()=>session,set:async patch=>Object.assign(session,patch)}
     }
   };
   const helpers=script.slice(script.indexOf('function assistantTab('),script.indexOf('\nasync function refreshBinding('));
@@ -34,20 +35,29 @@ function selectorFixture(){
   `,{chrome,URL});
   return {select,local,session,tabs};
 }
-test('pinned site always targets its exact tabId, not the active tab',async()=>{
+
+test('pinned project always targets its exact tabId, not another matching active tab',async()=>{
   const f=selectorFixture();
   assert.equal((await f.select('http://localhost/anco1/')).id,101);
-  assert.equal(await f.select(null),null,'generic active-tab should never read unrelated tabs with a strict pin');
   f.tabs[0].url='https://example.com/';
-  assert.equal(await f.select('http://localhost/anco1/'),null,'do not reuse pinned id after URL changes');
-  f.tabs.splice(0,1);
-  assert.equal(await f.select('http://localhost/anco1/'),null,'do not silently choose another matching Anco1 tab');
+  assert.equal((await f.select('http://localhost/anco1/')).id,102,
+    'authorized prefix may recover only the sole matching tab after pin becomes stale');
+  assert.deepEqual(Array.from(f.session.pinnedTabs),[101,102]);
 });
-test('session reset requires an explicit re-pin and never falls back',async()=>{
+
+test('an unpinned project is never selected only because its tab is open',async()=>{
   const f=selectorFixture();
-  f.session.pinnedSiteTabs={};
+  assert.equal(await f.select('http://localhost/new-project/'),null);
+  f.local.pinnedSitePrefixes['http://localhost/new-project/']=true;
+  assert.equal((await f.select('http://localhost/new-project/')).id,103);
+});
+
+test('ambiguous matching pinned tabs fail closed',async()=>{
+  const f=selectorFixture();
+  f.session.pinnedTabs=[101,102];
   assert.equal(await f.select('http://localhost/anco1/'),null);
 });
+
 test('UI commands do not activate any tab or focus any window',()=>{
   const start=script.indexOf('async function readControlJob(job)');
   const end=script.indexOf('\nasync function readSnapshot(job)',start);
@@ -57,16 +67,17 @@ test('UI commands do not activate any tab or focus any window',()=>{
   assert.doesNotMatch(open,/active:true|chrome\.windows\.update/);
   assert.match(open,/active:false/);
 });
-test('popup exposes explicit per-site pinning controls',async()=>{
+
+test('popup exposes one generic pin action, not per-system controls',async()=>{
   const html=await readFile(new URL('../extension/popup.html',import.meta.url),'utf8');
   assert.match(html,/id="tabAction"/);
   assert.doesNotMatch(html,/id="bind"|id="unbind"|id="profile"|id="pinSite"|id="unpinSite"/);
   assert.match(script,/bridge\.pinSite/);
   assert.match(script,/bridge\.unpinSite/);
-  assert.match(script,/storage\.session\.get\('pinnedSiteTabs'\)/);
+  assert.match(script,/pinnedTabs/);
 });
 
-test('one popup button handles pin, unpin and replacement without separate window controls',async()=>{
+test('one popup button pins and unpins arbitrary project tabs',async()=>{
   const popup=await readFile(new URL('../extension/popup.js',import.meta.url),'utf8');
   const html=await readFile(new URL('../extension/popup.html',import.meta.url),'utf8');
   assert.equal(html.split('<button ').length-1,1);
@@ -77,65 +88,55 @@ test('one popup button handles pin, unpin and replacement without separate windo
   for(const id of ['status','heading','tabAction','currentTab','pinnedSites','childWindows']){
     fields.set(id,{textContent:'',disabled:false,addEventListener(type,handler){actions[id+':'+type]=handler;}});
   }
-  let info={connected:true,activeSite:'anco1',activeTabId:101,pinnedSites:{},childWindows:[]};
+  let info={connected:true,activeSite:'http://localhost/new-project/',activeTabId:103,
+    pinnedTabs:[],pinnedSitePrefixes:{},childWindows:[]};
   const events=[];
   const scope={
     document:{getElementById:id=>fields.get(id)},
     chrome:{runtime:{
-      getManifest:()=>({version:'0.9.11'}),
+      getManifest:()=>({version:'0.10.0'}),
       sendMessage:async message=>{
         if(message.kind==='bridge.status')return info;
         events.push(message.kind);
         return {ok:true};
       }
     }},
-    Number
+    Number,URL
   };
   runInNewContext(popup,scope);
   await scope.render();
-  assert.match(fields.get('tabAction').textContent,/Giao tab Anco1/);
+  assert.match(fields.get('tabAction').textContent,/Giao tab này/);
   await actions['tabAction:click']();
   assert.equal(events.at(-1),'bridge.pinSite');
 
-  info={...info,pinnedSites:{anco1:101}};
+  info={...info,pinnedTabs:[103],pinnedSitePrefixes:{'http://localhost/new-project/':true}};
   await scope.render();
   assert.match(fields.get('tabAction').textContent,/Ngừng giao/);
   await actions['tabAction:click']();
   assert.equal(events.at(-1),'bridge.unpinSite');
-
-  info={...info,pinnedSites:{anco1:102}};
-  await scope.render();
-  assert.match(fields.get('tabAction').textContent,/Chuyển Agent sang tab/);
-  await actions['tabAction:click']();
-  assert.equal(events.at(-1),'bridge.pinSite');
 
   info={...info,activeSite:null,activeTabId:null};
   await scope.render();
   assert.equal(fields.get('tabAction').disabled,true);
 });
 
-test('previously pinned tab restores the bound Chrome window after an extension restart',async()=>{
+test('previously pinned generic tab restores the bound Chrome window after extension restart',async()=>{
   const source=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
   const head=source.slice(source.indexOf('function assistantTab('),source.indexOf('\nasync function refreshBinding('));
   const bound=source.slice(source.indexOf('async function refreshBinding('),source.indexOf('\nasync function getTargetTab('));
   const tabs=[
     {id:101,windowId:7,url:'http://localhost/anco1/MainPage.aspx'},
-    {id:201,windowId:9,openerTabId:101,url:'http://localhost/anco1/ViewPDFPublic/index.aspx?url_pdf=/anco1/file.pdf'},
-    {id:300,windowId:11,url:'http://localhost/ancotrading/Default-Security.aspx'}
+    {id:300,windowId:11,url:'http://localhost/new-project/Home.aspx'}
   ];
   const local={profileAlias:'main',profileInstanceId:'a'.repeat(32),boundWindowId:null};
-  const session={pinnedSiteTabs:{anco1:101}};
+  const session={pinnedTabs:[300],pinnedSiteTabs:{}};
   const chrome={
-    tabs:{
-      get:async id=>tabs.find(t=>t.id===id)??null,
-      query:async()=>tabs
-    },
+    tabs:{get:async id=>tabs.find(t=>t.id===id)??null,query:async()=>tabs},
     storage:{
       local:{get:async()=>local,set:async patch=>Object.assign(local,patch)},
       session:{get:async()=>session}
     }
   };
-  const scope={chrome,URL};
   const check=runInNewContext(`
     const BAD_SCHEMES=['chrome:','edge:','chrome-extension:','about:','file:','data:','javascript:'];
     const ASSISTANT_DOMAINS=new Set(['chatgpt.com','chat.openai.com']);
@@ -144,13 +145,8 @@ test('previously pinned tab restores the bound Chrome window after an extension 
     ${bound}
     async function check(){await refreshBinding();return {boundWindowId,profileAlias,targetTags};}
     check
-  `,scope);
-  let result=await check();
-  assert.equal(result.boundWindowId,7,'exact pinned parent takes precedence over PDF or other app windows');
-  assert.equal(local.boundWindowId,7);
-  assert.deepEqual(Array.from(result.targetTags),['anco1']);
-  // Stale window ID from Chrome restart must also be healed by the same pin.
-  local.boundWindowId=999;
-  result=await check();
-  assert.equal(result.boundWindowId,7);
+  `,{chrome,URL});
+  const result=await check();
+  assert.equal(result.boundWindowId,11);
+  assert.equal(local.boundWindowId,11);
 });
