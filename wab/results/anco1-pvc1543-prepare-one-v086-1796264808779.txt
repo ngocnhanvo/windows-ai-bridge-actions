@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-pvc1543-prepare-one-v086-1796264808779","sessionId":"anco1-actions","status":"ok","result":{"code":"TRANSFER_PREPARED","controlId":"c43","note":"UI action only; refresh and verify status before proceeding"}}
