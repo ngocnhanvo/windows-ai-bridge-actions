@@ -59,15 +59,7 @@ jobs:
           for i in $(seq 1 120); do
             git fetch -q origin main
             if git show "origin/main:wab/results/${COMMAND_ID}.txt" > wab-result.txt 2>/dev/null; then
-              node --input-type=module <<'NODE'
-              import {readFileSync} from 'node:fs';
-              import {parseActionResult} from './bridge/src/protocol.mjs';
-              const result=parseActionResult(readFileSync('wab-result.txt','utf8'));
-              if(!result||result.id!==process.env.COMMAND_ID)throw new Error('Invalid result');
-              console.log('Result status: '+result.status);
-              console.log('Result code: '+(result.result?.code ?? 'OK'));
-              if(result.status!=='ok')process.exitCode=1;
-              NODE
+              node --input-type=module -e "import {readFileSync} from 'node:fs'; import {parseActionResult} from './bridge/src/protocol.mjs'; const r=parseActionResult(readFileSync('wab-result.txt','utf8')); if(!r||r.id!==process.env.COMMAND_ID)throw new Error('Invalid result'); console.log('Result status: '+r.status); console.log('Result code: '+(r.result?.code ?? 'OK')); if(r.status!=='ok')process.exitCode=1;"
               exit $?
             fi
             sleep 2
