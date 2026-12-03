@@ -74,15 +74,22 @@ function matchesTarget(urlText,targetSite){
   try {
     const url=new URL(urlText);
     const target=new URL(targetSite);
-    const localApp=target.origin==='http://localhost' &&
-      ['/anco1/','/ancotrading/','/anhiepluc/'].includes(target.pathname.toLowerCase());
-    return url.origin===target.origin &&
-      (localApp ? url.pathname.toLowerCase().startsWith(target.pathname.toLowerCase())
-        : url.pathname.startsWith(target.pathname));
+    const pathMatches=target.hostname.toLowerCase()==='localhost'
+      ?url.pathname.toLowerCase().startsWith(target.pathname.toLowerCase())
+      :url.pathname.startsWith(target.pathname);
+    return url.origin===target.origin && pathMatches;
   } catch {return false;}
 }
 
 function validProfileAlias(value){return typeof value==='string'&&/^[A-Za-z0-9._-]{1,40}$/.test(value);}
+function siteHint(urlText){
+  try{
+    const u=new URL(urlText);
+    if(!['http:','https:'].includes(u.protocol)||u.username||u.password)return null;
+    const first=u.pathname.split('/').filter(Boolean)[0];
+    return u.origin+(first?'/'+first+'/':'/');
+  }catch{return null;}
+}
 function knownTargetTag(urlText){
   try{
     const u=new URL(urlText);
@@ -173,14 +180,18 @@ async function refreshBinding(){
   const tabs=await chrome.tabs.query({});
   // PDF popups are not business tabs, even when they share /anco1/ origin.
   const candidates=tabs.filter(t=>availableTab(t)&&pinnableSiteTag(t.url));
-  const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
+  const {pinnedSiteTabs,pinnedTabs}=await chrome.storage.session.get(['pinnedSiteTabs','pinnedTabs']);
   // Existing explicit tab pins are sufficient to restore the Chrome window
   // route after an extension update. Never ask the user to bind it again.
   // Only matching, still-open parent tabs can authorize the recovery.
-  const pinnedParents=['anco1','ancotrading','anhiepluc']
-    .map(tag=>tabs.find(t=>t.id===pinnedSiteTabs?.[tag] &&
-      Number.isInteger(t.windowId) && pinnableSiteTag(t.url)===tag))
-    .filter(Boolean);
+  const genericIds=new Set(Array.isArray(pinnedTabs)?pinnedTabs.filter(Number.isInteger):[]);
+  const pinnedParents=[
+    ...tabs.filter(t=>genericIds.has(t.id)&&availableTab(t)&&Number.isInteger(t.windowId)),
+    ...['anco1','ancotrading','anhiepluc']
+      .map(tag=>tabs.find(t=>t.id===pinnedSiteTabs?.[tag] &&
+        Number.isInteger(t.windowId) && pinnableSiteTag(t.url)===tag))
+      .filter(Boolean)
+  ];
   if(pinnedParents.length){
     const chosen=pinnedParents.find(t=>t.windowId===boundWindowId)||pinnedParents[0];
     if(!profileAlias || boundWindowId!==chosen.windowId){
@@ -200,7 +211,10 @@ async function refreshBinding(){
   }
   // Explicit site pins can live in different Chrome windows. Advertise both
   // pinned sites to the relay without allowing either tab to steal focus.
-  const pinnedIds=new Set(Object.values(pinnedSiteTabs||{}).filter(Number.isInteger));
+  const pinnedIds=new Set([
+    ...Object.values(pinnedSiteTabs||{}).filter(Number.isInteger),
+    ...(Array.isArray(pinnedTabs)?pinnedTabs.filter(Number.isInteger):[])
+  ]);
   targetTags=[...new Set(candidates
     .filter(t=>!Number.isInteger(boundWindowId)||t.windowId===boundWindowId||pinnedIds.has(t.id))
     .map(t=>pinnableSiteTag(t.url)).filter(Boolean))].sort();
@@ -208,76 +222,66 @@ async function refreshBinding(){
 
 async function getTargetTab(targetSite=null) {
   if(targetSite){
-    // Explicitly pinned workspaces are session-scoped: after Chrome restarts,
-    // numeric tab IDs cannot be trusted and the user must re-pin the site.
-    // Never fall back to another tab of the same website.
-    const tag=knownTargetTag(targetSite);
-    if(tag){
-      const {strictPinnedSites}=await chrome.storage.local.get('strictPinnedSites');
-      if(strictPinnedSites?.[tag]===true){
-        const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
-        const tabId=pinnedSiteTabs?.[tag];
-        if(!Number.isInteger(tabId)){
-          // AHL extension reloads can clear storage.session while the explicitly
-          // bound Chrome window and its sole AHL tab remain unchanged. Recover
-          // only that exact unambiguous AHL target; never guess among tabs.
-          if(tag!=='anhiepluc' || !Number.isInteger(boundWindowId))return null;
-          const tabs=await chrome.tabs.query({windowId:boundWindowId});
-          const matches=tabs.filter(t=>availableTab(t)&&matchesTarget(t.url,targetSite));
-          if(matches.length!==1)return null;
-          await chrome.storage.session.set({pinnedSiteTabs:{...(pinnedSiteTabs||{}),[tag]:matches[0].id}});
-          return matches[0];
-        }
-        try{
-          const pinned=await chrome.tabs.get(tabId);
-          return availableTab(pinned)&&matchesTarget(pinned.url,targetSite)?pinned:null;
-        }catch{return null;}
+    const [all,session,state]=await Promise.all([
+      chrome.tabs.query({}),
+      chrome.storage.session.get(['pinnedTabs','pinnedSiteTabs']),
+      chrome.storage.local.get(['pinnedSitePrefixes'])
+    ]);
+    const ids=new Set([
+      ...(Array.isArray(session.pinnedTabs)?session.pinnedTabs.filter(Number.isInteger):[]),
+      ...Object.values(session.pinnedSiteTabs||{}).filter(Number.isInteger)
+    ]);
+    const pinned=all.filter(tab=>ids.has(tab.id)&&availableTab(tab)&&matchesTarget(tab.url,targetSite));
+    if(pinned.length===1)return pinned[0];
+    if(pinned.length>1)return null;
+
+    // Extension reload may clear session IDs. Recover only a site prefix that
+    // the user explicitly pinned before, and only when one matching tab exists
+    // in the already-bound Chrome window.
+    const authorized=Object.keys(state.pinnedSitePrefixes||{}).some(prefix=>
+      targetSite===prefix || targetSite.startsWith(prefix));
+    if(authorized&&Number.isInteger(boundWindowId)){
+      const recovered=all.filter(tab=>tab.windowId===boundWindowId&&
+        availableTab(tab)&&matchesTarget(tab.url,targetSite));
+      if(recovered.length===1){
+        const next=[...new Set([...(session.pinnedTabs||[]).filter(Number.isInteger),recovered[0].id])];
+        await chrome.storage.session.set({pinnedTabs:next});
+        return recovered[0];
       }
+      if(recovered.length>1)return null;
     }
-    // Strict task-specific selection: never substitute another open website.
-    // A bound window wins. If Chrome restarted and its numeric windowId changed,
-    // rebind only when this target occurs in exactly one window in this profile.
-    const all=await chrome.tabs.query({});
-    const found=all.filter(tab=>availableTab(tab)&&matchesTarget(tab.url,targetSite));
-    let scoped=Number.isInteger(boundWindowId)?found.filter(tab=>tab.windowId===boundWindowId):[];
-    if(scoped.length===0 && found.length){
-      const windows=[...new Set(found.map(tab=>tab.windowId).filter(Number.isInteger))];
-      if(windows.length===1){
-        boundWindowId=windows[0];
-        await chrome.storage.local.set({boundWindowId});
-        scoped=found.filter(tab=>tab.windowId===boundWindowId);
-      } else return null;
-    }
-    scoped.sort((a,b)=>(b.active?1:0)-(a.active?1:0)||(b.lastAccessed||0)-(a.lastAccessed||0));
-    return scoped[0]||null;
+    return null;
   }
-  // With any site explicitly locked, do not inspect the user's currently
-  // active unrelated tab on a generic browser.active request.
-  const {strictPinnedSites}=await chrome.storage.local.get('strictPinnedSites');
-  if(Object.values(strictPinnedSites||{}).some(Boolean))return null;
-  // Legacy fallback for installations that have not opted into tab locking.
+
+  // Untargeted reads remain conservative and never jump to an arbitrary tab.
+  const session=await chrome.storage.session.get(['pinnedTabs','pinnedSiteTabs','lastWorkTabId']);
+  const ids=[
+    ...(Array.isArray(session.pinnedTabs)?session.pinnedTabs.filter(Number.isInteger):[]),
+    ...Object.values(session.pinnedSiteTabs||{}).filter(Number.isInteger)
+  ];
+  for(const id of [...new Set(ids)]){
+    try{
+      const pinned=await chrome.tabs.get(id);
+      if(availableTab(pinned)&&!assistantTab(pinned))return pinned;
+    }catch{}
+  }
   const saved=await chrome.storage.local.get(['pinnedTabId']);
-  if(Number.isInteger(saved.pinnedTabId)) {
-    try {
+  if(Number.isInteger(saved.pinnedTabId)){
+    try{
       const pinned=await chrome.tabs.get(saved.pinnedTabId);
-      if(availableTab(pinned)) return pinned;
-    } catch {}
-    await chrome.storage.local.remove('pinnedTabId');
+      if(availableTab(pinned)&&!assistantTab(pinned))return pinned;
+    }catch{}
   }
   const active=await chrome.tabs.query({active:true,lastFocusedWindow:true});
-  if(availableTab(active[0]) && !assistantTab(active[0])) return active[0];
-  const session=await chrome.storage.session.get('lastWorkTabId');
+  if(availableTab(active[0])&&!assistantTab(active[0]))return active[0];
   if(Number.isInteger(session.lastWorkTabId)){
     try{
       const previous=await chrome.tabs.get(session.lastWorkTabId);
-      if(availableTab(previous) && !assistantTab(previous)) return previous;
-    } catch {}
+      if(availableTab(previous)&&!assistantTab(previous))return previous;
+    }catch{}
   }
-  // Do not inspect an arbitrary other tab just because it was recently used.
-  // A request without a target uses only the active, pinned or last work tab.
   return null;
 }
-
 function isSiteDenied(urlText, deniedSites) {
   let url;
   try {url=new URL(urlText);}catch{return true;}
@@ -1533,13 +1537,14 @@ chrome.tabs.onUpdated.addListener((_tabId,changeInfo)=>{
 });
 chrome.tabs.onRemoved.addListener(removedId=>{
   (async()=>{
-    const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
+    const {pinnedSiteTabs,pinnedTabs}=await chrome.storage.session.get(['pinnedSiteTabs','pinnedTabs']);
     const pinned={...(pinnedSiteTabs||{})};
-    let changed=false;
+    const generic=(pinnedTabs||[]).filter(id=>Number.isInteger(id)&&id!==removedId);
+    let changed=generic.length!==(pinnedTabs||[]).length;
     for(const tag of ['anco1','ancotrading','anhiepluc']){
       if(pinned[tag]===removedId){delete pinned[tag];changed=true;}
     }
-    if(changed)await chrome.storage.session.set({pinnedSiteTabs:pinned});
+    if(changed)await chrome.storage.session.set({pinnedSiteTabs:pinned,pinnedTabs:generic});
     await refreshBinding();
     await queueChildWindowSync();
   })().catch(()=>{});
@@ -1547,17 +1552,20 @@ chrome.tabs.onRemoved.addListener(removedId=>{
 chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
   if(message?.kind==='bridge.status'){
     Promise.all([
-      chrome.storage.local.get(['pinnedTabId','profileAlias','boundWindowId','strictPinnedSites']),
-      chrome.storage.session.get('pinnedSiteTabs'),
+      chrome.storage.local.get(['pinnedTabId','profileAlias','boundWindowId','strictPinnedSites','pinnedSitePrefixes']),
+      chrome.storage.session.get(['pinnedSiteTabs','pinnedTabs']),
       chrome.tabs.query({active:true,currentWindow:true}),
       queueChildWindowSync()
     ]).then(([state,session,tabs,childWindows])=>{
       const current=tabs[0];
       sendResponse({browser:chromeOrEdge,connected:lastSuccessfulPoll>0 && Date.now()-lastSuccessfulPoll<10000,pinnedTabId:state.pinnedTabId??null,
         profileAlias:state.profileAlias??'',boundWindowId:Number.isInteger(state.boundWindowId)?state.boundWindowId:null,
-        activeSite:availableTab(current)?pinnableSiteTag(current.url):null,
+        activeSite:availableTab(current)?siteHint(current.url):null,
         activeTabId:availableTab(current)?current.id:null,
-        pinnedSites:session.pinnedSiteTabs||{},requiredSites:state.strictPinnedSites||{},
+        pinnedSites:session.pinnedSiteTabs||{},
+        pinnedTabs:Array.isArray(session.pinnedTabs)?session.pinnedTabs.filter(Number.isInteger):[],
+        pinnedSitePrefixes:state.pinnedSitePrefixes||{},
+        requiredSites:state.strictPinnedSites||{},
         childWindows});
     }).catch(()=>sendResponse({browser:chromeOrEdge,connected:!!token,code:'STATUS_FAILED'}));
     return true;
@@ -1565,38 +1573,52 @@ chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
   if(message?.kind==='bridge.pinSite'){
     chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
       const tab=tabs[0];
-      const tag=availableTab(tab)?pinnableSiteTag(tab.url):null;
-      if(!tag||!Number.isInteger(tab.windowId))
+      const hint=availableTab(tab)?siteHint(tab.url):null;
+      if(!hint||!Number.isInteger(tab.windowId))
         return sendResponse({ok:false,code:'SITE_NOT_SUPPORTED'});
       const [session,state]=await Promise.all([
-        chrome.storage.session.get('pinnedSiteTabs'),
-        chrome.storage.local.get(['strictPinnedSites','profileAlias'])
+        chrome.storage.session.get(['pinnedTabs','pinnedSiteTabs']),
+        chrome.storage.local.get(['pinnedSitePrefixes','profileAlias','strictPinnedSites'])
       ]);
-      await chrome.storage.session.set({pinnedSiteTabs:{...(session.pinnedSiteTabs||{}),[tag]:tab.id}});
+      const generic=[...new Set([...(session.pinnedTabs||[]).filter(Number.isInteger),tab.id])];
+      const legacy={...(session.pinnedSiteTabs||{})};
+      const tag=pinnableSiteTag(tab.url);
+      if(tag)legacy[tag]=tab.id;
+      await chrome.storage.session.set({pinnedTabs:generic,pinnedSiteTabs:legacy});
       profileAlias=validProfileAlias(state.profileAlias)?state.profileAlias:'main';
       boundWindowId=tab.windowId;
-      await chrome.storage.local.set({strictPinnedSites:{...(state.strictPinnedSites||{}),[tag]:true},
-        profileAlias,boundWindowId});
+      await chrome.storage.local.set({
+        pinnedSitePrefixes:{...(state.pinnedSitePrefixes||{}),[hint]:true},
+        strictPinnedSites:state.strictPinnedSites||{},
+        profileAlias,boundWindowId
+      });
       await refreshBinding();
       await queueChildWindowSync();
-      // Chrome window/profile routing is included on every poll; re-pairing
-      // here only caused the popup to show a misleading offline status.
-      sendResponse({ok:true,site:tag,tabId:tab.id});
+      sendResponse({ok:true,site:hint,tabId:tab.id});
     }).catch(()=>sendResponse({ok:false,code:'PIN_FAILED'}));
     return true;
   }
   if(message?.kind==='bridge.unpinSite'){
     chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
-      const tag=availableTab(tabs[0])?pinnableSiteTag(tabs[0].url):null;
-      if(!tag)return sendResponse({ok:false,code:'SITE_NOT_SUPPORTED'});
-      const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
-      const pinned={...(pinnedSiteTabs||{})};
-      delete pinned[tag];
-      // Retain strictPinnedSites: an unpinned site must never silently revert
-      // to guessing from active or last-accessed tabs.
-      await chrome.storage.session.set({pinnedSiteTabs:pinned});
+      const tab=tabs[0];
+      if(!availableTab(tab))return sendResponse({ok:false,code:'SITE_NOT_SUPPORTED'});
+      const hint=siteHint(tab.url);
+      const [session,state]=await Promise.all([
+        chrome.storage.session.get(['pinnedTabs','pinnedSiteTabs']),
+        chrome.storage.local.get(['pinnedSitePrefixes'])
+      ]);
+      const generic=(session.pinnedTabs||[]).filter(id=>Number.isInteger(id)&&id!==tab.id);
+      const legacy={...(session.pinnedSiteTabs||{})};
+      for(const [tag,id] of Object.entries(legacy))if(id===tab.id)delete legacy[tag];
+      const prefixes={...(state.pinnedSitePrefixes||{})};
+      if(hint)delete prefixes[hint];
+      await Promise.all([
+        chrome.storage.session.set({pinnedTabs:generic,pinnedSiteTabs:legacy}),
+        chrome.storage.local.set({pinnedSitePrefixes:prefixes})
+      ]);
+      await refreshBinding();
       await queueChildWindowSync();
-      sendResponse({ok:true,site:tag});
+      sendResponse({ok:true,site:hint});
     }).catch(()=>sendResponse({ok:false,code:'UNPIN_FAILED'}));
     return true;
   }
