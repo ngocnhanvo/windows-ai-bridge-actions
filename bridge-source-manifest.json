@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "be26ff903495b1b15f3079f72388792a5b6f3b24",
-  "note": "Project-agnostic pinned-tab routing by site context; generic safe navigation and jqGrid inspection; business-specific actions remain separately scoped",
+  "originCommit": "d0a59ce045ef4233f8f895dacdfea4d88286df80",
+  "note": "Project-agnostic site-context routing to explicitly pinned HTTP/HTTPS tabs; generic safe navigation and jqGrid inspection; business-specific side effects keep separate guards",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -66,7 +66,7 @@
     },
     {
       "path": "scripts/Reload-ChromeExtension.ps1",
-      "sha1": "7e343bdda61465768dce01e4bc08cfc1fb471bb6"
+      "sha1": "2e9b16658671bc2d63430522f00eaa98e4e1390e"
     },
     {
       "path": "scripts/Resume-Agent.ps1",
@@ -122,7 +122,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "0a8b64f379bffee2bbdd6836c3b4bfcda3e32a87"
+      "sha1": "5376f72b21917942634f16926e26b3e46ccea4d4"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -194,11 +194,11 @@
     },
     {
       "path": "tests/active-tab.test.mjs",
-      "sha1": "f81f2a972f671da0e7ca825502da2e1e4bfb95af"
+      "sha1": "ce3142ce00db19554dbbeac99f686dc1942600a7"
     },
     {
       "path": "tests/ahl-order-schema.test.mjs",
-      "sha1": "bb3cb56a42b380c6fc651f453fe32909b834e1ac"
+      "sha1": "2a5cf4d772bc37a6c0f65f483c05dfac21a84243"
     },
     {
       "path": "tests/anco1-transfer.test.mjs",
@@ -206,7 +206,7 @@
     },
     {
       "path": "tests/anhiepluc-routing.test.mjs",
-      "sha1": "a433fe7a63f1a2bc853e986a965cf8dbbff420a7"
+      "sha1": "17a3bab6400f82e03c5d85ea93a709f846b6bce1"
     },
     {
       "path": "tests/bridge.test.mjs",
@@ -214,7 +214,7 @@
     },
     {
       "path": "tests/browser-controls.test.mjs",
-      "sha1": "d97bf3ef29b749e9fe949fa08b37ba18e12081cb"
+      "sha1": "fc1bfa24956dee9f4a88d8c628adf0122a611339"
     },
     {
       "path": "tests/browser-inspect.test.mjs",
@@ -242,7 +242,7 @@
     },
     {
       "path": "tests/menu-open.test.mjs",
-      "sha1": "b385a6a15ef595f70880ff062ad14d7776940d58"
+      "sha1": "b60e6b81b95429b61e8beb2bf340e8a9a156ed52"
     },
     {
       "path": "tests/no-llm-api.test.mjs",
@@ -250,7 +250,7 @@
     },
     {
       "path": "tests/pinned-tab.test.mjs",
-      "sha1": "2b12fcad24bf58fc37ba379dc6955a36d3ad36f9"
+      "sha1": "7c588cde6a006864e5d2ba58c2eeb192599e920e"
     },
     {
       "path": "tests/self-update.test.mjs",
