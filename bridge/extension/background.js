@@ -74,7 +74,11 @@ function matchesTarget(urlText,targetSite){
   try {
     const url=new URL(urlText);
     const target=new URL(targetSite);
-    return url.origin===target.origin && url.pathname.startsWith(target.pathname);
+    const localApp=target.origin==='http://localhost' &&
+      ['/anco1/','/ancotrading/','/anhiepluc/'].includes(target.pathname.toLowerCase());
+    return url.origin===target.origin &&
+      (localApp ? url.pathname.toLowerCase().startsWith(target.pathname.toLowerCase())
+        : url.pathname.startsWith(target.pathname));
   } catch {return false;}
 }
 
@@ -86,6 +90,7 @@ function knownTargetTag(urlText){
     const p=u.pathname.toLowerCase();
     if(p.startsWith('/anco1/'))return 'anco1';
     if(p.startsWith('/ancotrading/'))return 'ancotrading';
+    if(p.startsWith('/anhiepluc/'))return 'anhiepluc';
   }catch{}
   return null;
 }
@@ -172,7 +177,7 @@ async function refreshBinding(){
   // Existing explicit tab pins are sufficient to restore the Chrome window
   // route after an extension update. Never ask the user to bind it again.
   // Only matching, still-open parent tabs can authorize the recovery.
-  const pinnedParents=['anco1','ancotrading']
+  const pinnedParents=['anco1','ancotrading','anhiepluc']
     .map(tag=>tabs.find(t=>t.id===pinnedSiteTabs?.[tag] &&
       Number.isInteger(t.windowId) && pinnableSiteTag(t.url)===tag))
     .filter(Boolean);
@@ -324,8 +329,13 @@ async function operateControls(task) {
   let desired;
   try {
     desired=new URL(site);
+    const localApp=origin==='http://localhost' &&
+      ['/anco1/','/ancotrading/','/anhiepluc/'].includes(desired.pathname.toLowerCase());
+    const pathMatches=localApp
+      ? location.pathname.toLowerCase().startsWith(desired.pathname.toLowerCase())
+      : location.pathname.startsWith(desired.pathname);
     if(!['http:','https:'].includes(desired.protocol) ||
-       desired.origin!==origin || !location.pathname.startsWith(desired.pathname))
+       desired.origin!==origin || !pathMatches)
       return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',url:safeUrl()};
   }catch{return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',url:safeUrl()};}
 
@@ -1482,7 +1492,7 @@ chrome.tabs.onRemoved.addListener(removedId=>{
     const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
     const pinned={...(pinnedSiteTabs||{})};
     let changed=false;
-    for(const tag of ['anco1','ancotrading']){
+    for(const tag of ['anco1','ancotrading','anhiepluc']){
       if(pinned[tag]===removedId){delete pinned[tag];changed=true;}
     }
     if(changed)await chrome.storage.session.set({pinnedSiteTabs:pinned});

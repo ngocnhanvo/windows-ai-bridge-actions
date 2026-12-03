@@ -136,7 +136,7 @@ export class ActiveTabRelay {
       const profileInstanceId=String(req.headers['x-wab-profile-instance']??'');
       const profileInstanceValid=/^[a-f0-9]{32}$/.test(profileInstanceId);
       const windowBound=req.headers['x-wab-window']==='bound';
-      const targets=String(req.headers['x-wab-targets']??'').split(',').filter(x=>['anco1','ancotrading'].includes(x));
+      const targets=String(req.headers['x-wab-targets']??'').split(',').filter(x=>['anco1','ancotrading','anhiepluc'].includes(x));
       const countHeader=req.headers['x-wab-anco1-pdf-children'];
       // Untrusted client metadata is strictly bounded; never accept paths,
       // PDF details, or tab identifiers from this header.
@@ -283,7 +283,7 @@ export class ActiveTabRelay {
   }
 
   requestOpen(profile,targetSite) {
-    const allowed=new Set(['http://localhost/anco1/','http://localhost/ancotrading/']);
+    const allowed=new Set(['http://localhost/anco1/','http://localhost/ancotrading/','http://localhost/anhiepluc/']);
     if(typeof profile!=='string'||!/^[A-Za-z0-9._-]{1,40}$/.test(profile)||
        !allowed.has(targetSite))
       return Promise.resolve({status:'denied',result:{code:'INVALID_OPEN_REQUEST'}});
@@ -357,6 +357,7 @@ export class ActiveTabRelay {
       const p=u.pathname.toLowerCase();
       if(p.startsWith('/anco1/'))return 'anco1';
       if(p.startsWith('/ancotrading/'))return 'ancotrading';
+      if(p.startsWith('/anhiepluc/'))return 'anhiepluc';
     }catch{}
     return null;
   }

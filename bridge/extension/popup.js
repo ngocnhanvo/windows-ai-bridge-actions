@@ -7,17 +7,17 @@ async function render(){
     const info=await request('bridge.status');
     document.getElementById('heading').textContent='ANCO Local Agent · v'+chrome.runtime.getManifest().version;
     status.textContent=info.connected?'Agent: đã kết nối':'Agent: đang kết nối lại…';
-    const tags={anco1:'Anco1',ancotrading:'AncoTrading'};
+    const tags={anco1:'Anco1',ancotrading:'AncoTrading',anhiepluc:'AnhHiepLuc'};
     const current=info.activeSite;
     const currentId=info.activeTabId;
     const pinnedId=current?info.pinnedSites?.[current]:null;
     const onPinnedTab=Number.isInteger(pinnedId)&&pinnedId===currentId;
     document.getElementById('currentTab').textContent=current
       ?'Tab hiện tại: '+tags[current]
-      :'Mở tab chính Anco1 hoặc AncoTrading để giao cho Agent.';
+      :'Mở tab chính Anco1, AncoTrading hoặc AnhHiepLuc để giao cho Agent.';
     currentAction=current?(onPinnedTab?'bridge.unpinSite':'bridge.pinSite'):null;
     tabAction.disabled=!currentAction;
-    tabAction.textContent=!current?'Chọn tab Anco1 hoặc AncoTrading'
+    tabAction.textContent=!current?'Chọn tab Anco1, AncoTrading hoặc AnhHiepLuc'
       :onPinnedTab?'Ngừng giao tab '+tags[current]
       :Number.isInteger(pinnedId)?'Chuyển Agent sang tab '+tags[current]+' này'
       :'Giao tab '+tags[current]+' này cho Agent';

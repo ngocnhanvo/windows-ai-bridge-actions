@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "9e42082d40ab98ab4a7b650e847a2dc652930ef5",
-  "note": "Reviewed ANCO Local Agent v0.9.11: one-button UI and automatic window binding restoration from explicitly pinned tab",
+  "originCommit": "9778d2f051b195eb64fd65c8d9a1c3d26ca8925b",
+  "note": "Reviewed ANCO Local Agent 0.9.12: Anco1, AncoTrading and AnhHiepLuc pinned tabs, strict localhost app route isolation and existing popup tracking",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,19 +10,19 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "c8ea531f0b20cf81e76c28110b26734f1eb837f0"
+      "sha1": "1eb3d9d40256947b2f40a0b3902b9bbab12c8a93"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "42d184ebe68982384bdce860bccc648daaa5ed32"
+      "sha1": "0b85ae2fc8c7eb1d14c79741e4e6175cc20438f3"
     },
     {
       "path": "extension/popup.html",
-      "sha1": "bbdf97fd59751abd96601dbe874de06c42a941c1"
+      "sha1": "68bb02ac61ffa1f04b9f4b3cd724243bc9a92c9d"
     },
     {
       "path": "extension/popup.js",
-      "sha1": "a63e1b5e24ed54f0dddd7c7f3107834c9077298d"
+      "sha1": "78f91a3891767dc53a60d42dd68a4a7bfceb0ae7"
     },
     {
       "path": "package.json",
@@ -54,7 +54,7 @@
     },
     {
       "path": "scripts/Local-Agent.example.json",
-      "sha1": "b7255f9400d8aa1d1c4101a5f63cae45a786aec7"
+      "sha1": "8c11644cd21a7b46624cd4d01b3d30bdaa8e666b"
     },
     {
       "path": "scripts/Manage-BlockedApp.ps1",
@@ -110,7 +110,7 @@
     },
     {
       "path": "src/active-tab-relay.mjs",
-      "sha1": "73b86d30e1c62ae18517b912fd5c58fcde5a1224"
+      "sha1": "b02e879668786cdafca65431b3d93cc023f27398"
     },
     {
       "path": "src/agent.mjs",
@@ -199,6 +199,10 @@
     {
       "path": "tests/anco1-transfer.test.mjs",
       "sha1": "9a70c4fee5cb54d2057ed508c4dd5bd360d7537f"
+    },
+    {
+      "path": "tests/anhiepluc-routing.test.mjs",
+      "sha1": "f771d127f57a96fd2f28b15463c33716ca437505"
     },
     {
       "path": "tests/bridge.test.mjs",

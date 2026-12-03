@@ -16,6 +16,12 @@
       "allowedUrls": [
         "http://localhost/ancotrading/"
       ]
+    },
+    "anhiepluc": {
+      "profile": "main",
+      "allowedUrls": [
+        "http://localhost/anhiepluc/"
+      ]
     }
   }
 }
