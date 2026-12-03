@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "1a1d850c0db9f07cbe34315ae500d7e81f9fc193",
-  "note": "Reviewed AHL read-only UI schema for exact two order grids; prohibited AHL cell reads and mutations",
+  "originCommit": "8e089fee619ee30e2e0bd73746e9468538f2311c",
+  "note": "Reviewed AHL menu navigation support plus existing read-only AHL order schema restrictions",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "e5787067728b5dc8122cc636060e0ebc6703e770"
+      "sha1": "3c97160a0462c2705789e0dd20c4756e98d40581"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "86753723c2d69b9d2f2661e3992f6ef65a5dba0c"
+      "sha1": "66a4354b232cfbb0a0c463149937222612f1eda2"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "ead2e6ce4b38c395d14a98a631efb9b7f2b59f0b"
+      "sha1": "58192dff0450bc9bdd2426be2f8e6185e00625b2"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -166,7 +166,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "bc3b83c8d764232a0d8aac581d1630ade9039542"
+      "sha1": "eb8fb23fa279905cc0fc81b8de2bdd0e8e5df5fe"
     },
     {
       "path": "src/public-tools.mjs",
