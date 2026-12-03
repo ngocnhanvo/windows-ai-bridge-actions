@@ -79,7 +79,7 @@ export function parseCommand(body) {
   }else if(['browser.unit.read','browser.grid.read'].includes(command.action) && command.site!=='http://localhost/anco1/')
     throw new Error('BAD_TARGET_SITE');
   if(command.action==='browser.menu.open') {
-    if(!['http://localhost/anco1/','http://localhost/ancotrading/'].includes(command.site)) throw new Error('BAD_TARGET_SITE');
+    if(!['http://localhost/anco1/','http://localhost/ancotrading/','http://localhost/anhiepluc/'].includes(command.site)) throw new Error('BAD_TARGET_SITE');
     if(typeof command.menuLabel!=='string'||command.menuLabel.length<1||command.menuLabel.length>96||
        command.menuLabel!==command.menuLabel.trim()||/[\u0000-\u001f\u007f]/.test(command.menuLabel)) throw new Error('BAD_MENU_LABEL');
   } else if(Object.hasOwn(command,'menuLabel')) throw new Error('MENU_FIELD_NOT_APPLICABLE');
