@@ -57,7 +57,8 @@ test('AnhHiepLuc target keeps exact pinned tab when user switches Chrome tabs',a
   f.all.splice(f.all.findIndex(t=>t.id===30),1);
   assert.equal(await f.api.getTargetTab('http://localhost/anhiepluc/'),null);
   f.session.pinnedSiteTabs={};
-  assert.equal(await f.api.getTargetTab('http://localhost/anhiepluc/'),null);
+  assert.equal((await f.api.getTargetTab('http://localhost/anhiepluc/')).id,31);
+  assert.equal(f.session.pinnedSiteTabs.anhiepluc,31);
 });
 
 test('existing one-button popup supports AnhHiepLuc without per-system binding controls',async()=>{
