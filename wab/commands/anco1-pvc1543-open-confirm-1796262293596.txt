@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-pvc1543-open-confirm-1796262293596","action":"browser.click","sessionId":"anco1-actions","expiresAt":"2026-12-03T01:49:53.596Z","site":"http://localhost/anco1/","controlId":"c26","pageToken":"07eef387bdd14d8ff9cb03ca"}
+```
