@@ -64,5 +64,5 @@ jobs:
             fi
             sleep 2
           done
-          echo "No result. Start Windows AI Bridge CMD and retry with a new command."
+          echo "No result. Ensure Windows AI Bridge CMD is running and its PAT can access this repo with Contents: Read and write."
           exit 1
