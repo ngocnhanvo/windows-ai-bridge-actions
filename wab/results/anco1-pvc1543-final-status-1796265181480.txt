@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-pvc1543-final-status-1796265181480","sessionId":"anco1-actions","status":"ok","result":{"code":"TRANSFER_UI_STATUS","source":"local-ui","module":"transfer","state":"HIEULUC","rowCount":47,"totalRequested":792,"totalActual":1,"detailReason":null}}
