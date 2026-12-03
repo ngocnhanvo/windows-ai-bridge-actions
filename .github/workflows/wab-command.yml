@@ -1,0 +1,76 @@
+name: Windows AI Bridge command
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wab/commands/*.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wab-command-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  command:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout command and reviewed Bridge protocol
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Validate exactly one command
+        id: command
+        shell: bash
+        run: |
+          set -euo pipefail
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.sha }}"
+          if [[ "$BEFORE" =~ ^0+$ ]]; then BEFORE="${AFTER}^"; fi
+          mapfile -t FILES < <(git diff --name-only "$BEFORE" "$AFTER" -- 'wab/commands/*.txt')
+          if [ "${#FILES[@]}" -ne 1 ]; then
+            echo "Expected exactly one command file; found ${#FILES[@]}"
+            exit 1
+          fi
+          COMMAND_PATH="${FILES[0]}"
+          export COMMAND_PATH
+          node --input-type=module <<'NODE'
+          import {readFileSync,appendFileSync} from 'node:fs';
+          import {parseCommand} from './bridge/src/protocol.mjs';
+          const path=process.env.COMMAND_PATH;
+          const command=parseCommand(readFileSync(path,'utf8'));
+          if(!command)throw new Error('Not a WAB command');
+          if(path!=='wab/commands/'+command.id+'.txt')throw new Error('Command ID/path mismatch');
+          console.log('Command ID: '+command.id);
+          console.log('Action: '+command.action);
+          appendFileSync(process.env.GITHUB_OUTPUT,'id='+command.id+'\npath='+path+'\n');
+          NODE
+
+      - name: Wait for Windows AI Bridge result
+        shell: bash
+        env:
+          COMMAND_ID: ${{ steps.command.outputs.id }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 120); do
+            git fetch -q origin main
+            if git show "origin/main:wab/results/${COMMAND_ID}.txt" > wab-result.txt 2>/dev/null; then
+              node --input-type=module <<'NODE'
+              import {readFileSync} from 'node:fs';
+              import {parseActionResult} from './bridge/src/protocol.mjs';
+              const result=parseActionResult(readFileSync('wab-result.txt','utf8'));
+              if(!result||result.id!==process.env.COMMAND_ID)throw new Error('Invalid result');
+              console.log('Result status: '+result.status);
+              console.log('Result code: '+(result.result?.code ?? 'OK'));
+              if(result.status!=='ok')process.exitCode=1;
+              NODE
+              exit $?
+            fi
+            sleep 2
+          done
+          echo "No result. Start Windows AI Bridge CMD and retry with a new command."
+          exit 1

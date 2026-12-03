@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "f58adc0b5d05e09ca58e7e0c4e0c9c2f771c9222",
-  "note": "Reviewed v0.7.9 owner-authorized localhost Anco1 UI guard; no database secrets or private business data; exact voucher and one-unit quantity validation.",
+  "originCommit": "809b92504402828a2163639696babf30b366e0cb",
+  "note": "Reviewed Bridge v0.8.0 command transport via public GitHub Actions queue; local Bridge executes only while the operator CMD is running; no Issues runtime channel.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "56ae12626dddb045abd931f70d630ec6d6deeb2d"
+      "sha1": "b49fbc56c6657dcf324deb3ffc038e3f6b55fb06"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -90,7 +90,7 @@
     },
     {
       "path": "src/agent.mjs",
-      "sha1": "ae513bb9140bac31f5e24cebfb41d1e18cd811bb"
+      "sha1": "4eca2c91c575a1c12dabe84a9edc0dab21e208a3"
     },
     {
       "path": "src/anco1-transfer.mjs",
@@ -114,7 +114,7 @@
     },
     {
       "path": "src/config.mjs",
-      "sha1": "2b57beb81c75243aedeccfc9a445b9d2818cda4e"
+      "sha1": "00c34df41c9907a86a245534aa7fd121a2c7de84"
     },
     {
       "path": "src/desktop-policy.mjs",
@@ -126,11 +126,15 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "c11a2e564167ae3a47eb41ca6a0bd1552a44e500"
+      "sha1": "1a41fa261cc8f23aedcb2f0cde3e5b3b4ed6f5d4"
     },
     {
       "path": "src/extension-setup.mjs",
       "sha1": "95b7c4432175b3197a44857a0d11f038306f9a88"
+    },
+    {
+      "path": "src/github-actions.mjs",
+      "sha1": "96832c52e57dc1b41cee281c9221369580b33807"
     },
     {
       "path": "src/github.mjs",
@@ -138,7 +142,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "2648ca1f3c6e6c4b95f90fd72f944f92847c00d1"
+      "sha1": "91ae8bed90bba6607103d8f7b2791d6e453977ee"
     },
     {
       "path": "src/public-tools.mjs",
@@ -154,7 +158,7 @@
     },
     {
       "path": "src/update-status.mjs",
-      "sha1": "46696f99487d89707d02de952a2fb1f0342a8087"
+      "sha1": "a870b299287df297ac89fb0f03c9d955c98bef6c"
     },
     {
       "path": "src/windows-automation.mjs",
@@ -174,7 +178,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "dbecefb96cb57a3394179442f11195ced8dc95cc"
+      "sha1": "797555dde211320641053023cbb3c28bc4884723"
     },
     {
       "path": "tests/browser-controls.test.mjs",

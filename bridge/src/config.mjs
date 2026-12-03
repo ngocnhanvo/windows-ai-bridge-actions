@@ -4,10 +4,13 @@ import { validateDeniedSite } from './active-tab-policy.mjs';
 
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const USER = /^[A-Za-z0-9-]{1,39}$/;
+const DEFAULT_COMMAND_REPO = 'ngocnhanvo/windows-ai-bridge-actions';
 
 export function validateConfig(input) {
   if (!input || typeof input !== 'object' || !REPO.test(input.repo ?? '')) throw new Error('BAD_REPO');
-  if (!Number.isSafeInteger(input.issueNumber) || input.issueNumber <= 0) throw new Error('BAD_ISSUE_NUMBER');
+  if (input.issueNumber !== undefined && (!Number.isSafeInteger(input.issueNumber) || input.issueNumber <= 0)) throw new Error('BAD_ISSUE_NUMBER');
+  const commandRepo=input.commandRepo??DEFAULT_COMMAND_REPO;
+  if(!REPO.test(commandRepo))throw new Error('BAD_COMMAND_REPO');
   if (!Array.isArray(input.authorizedAuthors) || input.authorizedAuthors.length === 0 ||
       input.authorizedAuthors.some(name => !USER.test(name))) throw new Error('BAD_AUTHORS');
   const interval = input.pollIntervalMs ?? 20000;
@@ -80,7 +83,7 @@ export function validateConfig(input) {
       || Object.keys(updates).some(key => key !== 'enabled'))
     throw new Error('BAD_UPDATES_CONFIG');
   return Object.freeze({
-    repo: input.repo, issueNumber: input.issueNumber, authorizedAuthors: input.authorizedAuthors.map(s => s.toLowerCase()),
+    repo: input.repo, issueNumber: input.issueNumber ?? 1, commandRepo, authorizedAuthors: input.authorizedAuthors.map(s => s.toLowerCase()),
     pollIntervalMs: interval, browser: { enabled: browser.enabled, apps },
     desktop: { enabled: desktop.enabled, deniedProcesses },
     updates: { enabled: updates.enabled },

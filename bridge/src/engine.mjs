@@ -1,4 +1,4 @@
-import { parseCommand, parseResult, checkFresh, formatResult } from './protocol.mjs';
+import { parseCommand, parseResult, checkFresh, formatResult, formatActionResult } from './protocol.mjs';
 import { observeBrowser, inspectBrowser } from './browser.mjs';
 import { detectForeground } from './desktop.mjs';
 import { updateDesktopDenylist } from './desktop-policy.mjs';
@@ -139,4 +139,48 @@ export async function processOnce({ channel, config, directory, activeTabRelay, 
     }
   }
   return { stopped: false, handled, updateRequested: false };
+}
+
+
+export async function processActionsOnce({channel,config,directory,activeTabRelay,logger=()=>{}}){
+  if(await isStopped(directory))return {stopped:true,handled:0};
+  const messages=await channel.listCommands();
+  const state=await readState(directory);
+  let handled=0;
+  for(const message of messages){
+    if(await isStopped(directory))return {stopped:true,handled};
+    let command;
+    try{command=parseCommand(message.body);}
+    catch(error){logger('Rejected malformed Actions command '+message.id+': '+error.message);continue;}
+    if(!command||command.id!==message.id)continue;
+    const key='actions:'+message.key;
+    let entry=state.commands[key];
+    if(await channel.hasResult(command.id)){
+      if(!entry||entry.phase!=='done'){state.commands[key]={phase:'done',id:command.id};await writeState(state,directory);}
+      continue;
+    }
+    if(!entry){
+      if(Object.values(state.commands).some(e=>e.id===command.id&&e.phase!=='done')){
+        entry={phase:'ready',id:command.id,outcome:{status:'denied',result:{code:'DUPLICATE_ID'}}};
+      }else{
+        entry={phase:'executing',id:command.id};
+        state.commands[key]=entry; await writeState(state,directory);
+        try{entry.outcome=await execute(command,config,{activeTabRelay});}
+        catch{entry.outcome={status:'error',result:{code:'EXECUTION_FAILED'}};}
+        entry.phase='ready';
+      }
+      state.commands[key]=entry; await writeState(state,directory);
+    }
+    if(entry.phase==='executing'){
+      entry.outcome={status:'denied',result:{code:'UNCERTAIN_AFTER_RESTART_NOT_REPLAYED'}};
+      entry.phase='ready'; await writeState(state,directory);
+    }
+    if(entry.phase==='ready'){
+      await channel.postResult(command,formatActionResult(command,entry.outcome.status,entry.outcome.result));
+      entry.phase='done'; await writeState(state,directory); handled++;
+      if(command.action==='agent.update'&&entry.outcome.status==='ok')
+        return {stopped:false,handled,updateRequested:true};
+    }
+  }
+  return {stopped:false,handled,updateRequested:false};
 }

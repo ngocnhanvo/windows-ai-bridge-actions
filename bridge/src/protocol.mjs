@@ -131,3 +131,16 @@ export function parseResult(body) {
   } catch {}
   return null;
 }
+
+
+export function formatActionResult(command,status,result){
+  return JSON.stringify({version:1,id:command.id,sessionId:command.sessionId,status,result})+'\n';
+}
+export function parseActionResult(body){
+  try{
+    const r=JSON.parse(String(body));
+    if(!r||r.version!==1||!SAFE_ID.test(r.id??'')||!SAFE_ID.test(r.sessionId??'')||
+       !['ok','denied','unavailable','error'].includes(r.status)||!r.result||typeof r.result!=='object'||Array.isArray(r.result))return null;
+    return r;
+  }catch{return null;}
+}

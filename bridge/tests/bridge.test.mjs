@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand, formatCommand, checkFresh, parseResult } from '../src/protocol.mjs';
 import { validateConfig } from '../src/config.mjs';
-import { processOnce, execute } from '../src/engine.mjs';
+import { processOnce, processActionsOnce, execute } from '../src/engine.mjs';
 import { readState } from '../src/state.mjs';
 import { GitHubChannel } from '../src/github.mjs';
+import { GitHubActionsChannel } from '../src/github-actions.mjs';
 
 const fresh = () => new Date(Date.now() + 120000).toISOString();
 const cmd = (id, action = 'ping') => ({ id, action, sessionId: 'session-123', expiresAt: fresh() });
@@ -100,4 +101,45 @@ test('GitHub channel uses fixed API endpoints and never sends payloads to arbitr
   assert.equal(requests[0].url, 'https://api.github.com/repos/ngocnhanvo/windows-ai-bridge/issues/1/comments?per_page=100&page=1');
   assert.equal(requests[1].options.method, 'POST');
   assert.equal(requests[1].options.redirect, 'error');
+});
+
+
+test('Actions channel executes one command and writes one result file',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'wab-actions-'));
+  const command=cmd('action-ping1');
+  const body=formatCommand(command);
+  const results=[];
+  const channel={
+    listCommands:async()=>[{key:'wab/commands/action-ping1.txt',id:'action-ping1',body}],
+    hasResult:async()=>results.length>0,
+    postResult:async(c,b)=>results.push({c,b})
+  };
+  try{
+    const answer=await processActionsOnce({channel,config,directory:dir});
+    assert.equal(answer.handled,1);
+    assert.equal(results.length,1);
+    const parsed=JSON.parse(results[0].b);
+    assert.equal(parsed.id,'action-ping1');
+    assert.equal(parsed.status,'ok');
+    assert.equal(parsed.result.message,'pong');
+    assert.equal((await processActionsOnce({channel,config,directory:dir})).handled,0);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('GitHub Actions channel uses only fixed contents paths',async()=>{
+  const requests=[];
+  const encode=s=>Buffer.from(s,'utf8').toString('base64');
+  const fetchImpl=async(url,options)=>{
+    requests.push({url,options});
+    if(url.includes('/contents/wab/commands?'))return {ok:true,status:200,json:async()=>[{type:'file',name:'action-ping1.txt',path:'wab/commands/action-ping1.txt',size:100}]};
+    if(url.includes('/contents/wab/commands/action-ping1.txt?'))return {ok:true,status:200,json:async()=>({type:'file',encoding:'base64',content:encode(formatCommand(cmd('action-ping1'))),size:100})};
+    if(url.includes('/contents/wab/results/action-ping1.txt?'))return {ok:false,status:404,json:async()=>({})};
+    return {ok:true,status:201,json:async()=>({content:{sha:'x'}})};
+  };
+  const ch=new GitHubActionsChannel({repo:'ngocnhanvo/windows-ai-bridge-actions',token:'secret',fetchImpl});
+  const commands=await ch.listCommands();
+  assert.equal(commands[0].id,'action-ping1');
+  assert.equal(await ch.hasResult('action-ping1'),false);
+  await ch.postResult(cmd('action-ping1'),'{}\n');
+  assert.ok(requests.every(x=>x.url.startsWith('https://api.github.com/repos/ngocnhanvo/windows-ai-bridge-actions/contents/')));
 });
