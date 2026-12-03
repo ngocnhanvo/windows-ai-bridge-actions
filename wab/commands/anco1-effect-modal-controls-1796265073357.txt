@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-effect-modal-controls-1796265073357","action":"browser.controls","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:36:13.357Z","site":"http://localhost/anco1/"}
+```
