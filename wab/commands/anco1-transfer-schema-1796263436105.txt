@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-transfer-schema-1796263436105","action":"browser.grid.schema","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:08:56.105Z","site":"http://localhost/anco1/","controlId":"c43","pageToken":"115c10f72a6fa7b39850cde2"}
+```
