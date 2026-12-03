@@ -403,7 +403,8 @@ async function operateControls(task) {
     if(leaf && parsed[2]){
       try {
         const target=new URL(parsed[2],document.baseURI);
-        if(target.origin!==origin || !target.pathname.toLowerCase().startsWith('/anco1/') ||
+        const basePath=desired.pathname.toLowerCase();
+        if(target.origin!==origin || !target.pathname.toLowerCase().startsWith(basePath) ||
            target.username || target.password)return null;
       } catch {return null;}
     }
