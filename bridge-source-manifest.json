@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "47cc95c579010ea45baaeecc484cf053edcb8da7",
-  "note": "Reviewed ANCO Local Agent v0.9.11: one-button tab and window assignment, dynamic connection status, unchanged PDF child tracking",
+  "originCommit": "9e42082d40ab98ab4a7b650e847a2dc652930ef5",
+  "note": "Reviewed ANCO Local Agent v0.9.11: one-button UI and automatic window binding restoration from explicitly pinned tab",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,7 +10,7 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "eef14b575772c37a5d6516406370a4d7685ff85f"
+      "sha1": "c8ea531f0b20cf81e76c28110b26734f1eb837f0"
     },
     {
       "path": "extension/manifest.json",
@@ -242,7 +242,7 @@
     },
     {
       "path": "tests/pinned-tab.test.mjs",
-      "sha1": "416321030defa13418028e39ca04411fa37e9454"
+      "sha1": "2b12fcad24bf58fc37ba379dc6955a36d3ad36f9"
     },
     {
       "path": "tests/self-update.test.mjs",

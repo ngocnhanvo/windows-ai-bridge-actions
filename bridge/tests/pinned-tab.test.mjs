@@ -113,3 +113,44 @@ test('one popup button handles pin, unpin and replacement without separate windo
   await scope.render();
   assert.equal(fields.get('tabAction').disabled,true);
 });
+
+test('previously pinned tab restores the bound Chrome window after an extension restart',async()=>{
+  const source=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
+  const head=source.slice(source.indexOf('function assistantTab('),source.indexOf('\nasync function refreshBinding('));
+  const bound=source.slice(source.indexOf('async function refreshBinding('),source.indexOf('\nasync function getTargetTab('));
+  const tabs=[
+    {id:101,windowId:7,url:'http://localhost/anco1/MainPage.aspx'},
+    {id:201,windowId:9,openerTabId:101,url:'http://localhost/anco1/ViewPDFPublic/index.aspx?url_pdf=/anco1/file.pdf'},
+    {id:300,windowId:11,url:'http://localhost/ancotrading/Default-Security.aspx'}
+  ];
+  const local={profileAlias:'main',profileInstanceId:'a'.repeat(32),boundWindowId:null};
+  const session={pinnedSiteTabs:{anco1:101}};
+  const chrome={
+    tabs:{
+      get:async id=>tabs.find(t=>t.id===id)??null,
+      query:async()=>tabs
+    },
+    storage:{
+      local:{get:async()=>local,set:async patch=>Object.assign(local,patch)},
+      session:{get:async()=>session}
+    }
+  };
+  const scope={chrome,URL};
+  const check=runInNewContext(`
+    const BAD_SCHEMES=['chrome:','edge:','chrome-extension:','about:','file:','data:','javascript:'];
+    const ASSISTANT_DOMAINS=new Set(['chatgpt.com','chat.openai.com']);
+    let profileAlias='',profileInstanceId='',boundWindowId=null,targetTags=[];
+    ${head}
+    ${bound}
+    async function check(){await refreshBinding();return {boundWindowId,profileAlias,targetTags};}
+    check
+  `,scope);
+  let result=await check();
+  assert.equal(result.boundWindowId,7,'exact pinned parent takes precedence over PDF or other app windows');
+  assert.equal(local.boundWindowId,7);
+  assert.deepEqual(Array.from(result.targetTags),['anco1']);
+  // Stale window ID from Chrome restart must also be healed by the same pin.
+  local.boundWindowId=999;
+  result=await check();
+  assert.equal(result.boundWindowId,7);
+});

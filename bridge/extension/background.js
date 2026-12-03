@@ -166,7 +166,24 @@ async function refreshBinding(){
   // bind only that window. Multiple matching windows are intentionally
   // ambiguous and remain unbound until the popup is used.
   const tabs=await chrome.tabs.query({});
-  const candidates=tabs.filter(t=>availableTab(t)&&knownTargetTag(t.url));
+  // PDF popups are not business tabs, even when they share /anco1/ origin.
+  const candidates=tabs.filter(t=>availableTab(t)&&pinnableSiteTag(t.url));
+  const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
+  // Existing explicit tab pins are sufficient to restore the Chrome window
+  // route after an extension update. Never ask the user to bind it again.
+  // Only matching, still-open parent tabs can authorize the recovery.
+  const pinnedParents=['anco1','ancotrading']
+    .map(tag=>tabs.find(t=>t.id===pinnedSiteTabs?.[tag] &&
+      Number.isInteger(t.windowId) && pinnableSiteTag(t.url)===tag))
+    .filter(Boolean);
+  if(pinnedParents.length){
+    const chosen=pinnedParents.find(t=>t.windowId===boundWindowId)||pinnedParents[0];
+    if(!profileAlias || boundWindowId!==chosen.windowId){
+      profileAlias=profileAlias||'main';
+      boundWindowId=chosen.windowId;
+      await chrome.storage.local.set({profileAlias,boundWindowId});
+    }
+  }
   const windows=[...new Set(candidates.map(t=>t.windowId).filter(Number.isInteger))];
   if(!profileAlias && windows.length===1){
     profileAlias='main';
@@ -178,11 +195,10 @@ async function refreshBinding(){
   }
   // Explicit site pins can live in different Chrome windows. Advertise both
   // pinned sites to the relay without allowing either tab to steal focus.
-  const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
   const pinnedIds=new Set(Object.values(pinnedSiteTabs||{}).filter(Number.isInteger));
   targetTags=[...new Set(candidates
     .filter(t=>!Number.isInteger(boundWindowId)||t.windowId===boundWindowId||pinnedIds.has(t.id))
-    .map(t=>knownTargetTag(t.url)).filter(Boolean))].sort();
+    .map(t=>pinnableSiteTag(t.url)).filter(Boolean))].sort();
 }
 
 async function getTargetTab(targetSite=null) {
