@@ -11,8 +11,9 @@ export class GitHubActionsChannel {
   async request(method,path,payload,{allow404=false}={}){
     const response=await this.fetchImpl(this.base+path,{
       method,redirect:'error',signal:AbortSignal.timeout(15000),
-      headers:{Authorization:'Bearer '+this.token,Accept:'application/vnd.github+json',
+      headers:{Accept:'application/vnd.github+json',
         'X-GitHub-Api-Version':API_VERSION,'User-Agent':'windows-ai-bridge-actions-v1',
+        ...(method==='GET'?{}:{Authorization:'Bearer '+this.token}),
         ...(payload?{'Content-Type':'application/json'}:{})},
       ...(payload?{body:JSON.stringify(payload)}:{})
     });

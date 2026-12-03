@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "809b92504402828a2163639696babf30b366e0cb",
-  "note": "Reviewed Bridge v0.8.0 command transport via public GitHub Actions queue; local Bridge executes only while the operator CMD is running; no Issues runtime channel.",
+  "originCommit": "426159db6e0baafd7aa4f693d66f7bf4b6b5da65",
+  "note": "Reviewed Bridge v0.8.1: public Actions queue reads are anonymous; PAT is used only for result/status writes.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "b49fbc56c6657dcf324deb3ffc038e3f6b55fb06"
+      "sha1": "64647fbe50738bc17b0a195b39089cafac7b2308"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -134,7 +134,7 @@
     },
     {
       "path": "src/github-actions.mjs",
-      "sha1": "96832c52e57dc1b41cee281c9221369580b33807"
+      "sha1": "8aadcf9455b93e99c3252bd46b5b34f589f70360"
     },
     {
       "path": "src/github.mjs",
