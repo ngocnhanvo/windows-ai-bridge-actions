@@ -28,10 +28,12 @@ const headers=(secret)=>({
   'X-WAB-Targets':'anco1'
 });
 
-test('menu open protocol is label-only and scoped to reviewed local apps',()=>{
+test('menu open protocol is label-only and accepts any valid project site',()=>{
   const cmd=command();
   assert.deepEqual(parseCommand(formatCommand(cmd)),cmd);
-  assert.throws(()=>parseCommand(formatCommand({...cmd,site:'https://example.com/anco1/'})),/BAD_TARGET_SITE/);
+  const generic={...cmd,site:'https://example.com/project/'};
+  assert.deepEqual(parseCommand(formatCommand(generic)),generic);
+  assert.throws(()=>parseCommand(formatCommand({...cmd,site:'https://example.com/project/?x=1'})),/BAD_SITE_PATTERN|BAD_TARGET_SITE/);
   assert.throws(()=>parseCommand(formatCommand({...cmd,menuLabel:'  '})),/BAD_MENU_LABEL/);
   assert.throws(()=>parseCommand(formatCommand({...cmd,menuLabel:'A\nB'})),/BAD_MENU_LABEL/);
   assert.throws(()=>parseCommand(formatCommand({...cmd,pageToken:'a'.repeat(24)})),/CONTROL_NOT_APPLICABLE/);
@@ -95,9 +97,9 @@ test('extension implements menu-only lookup, role preference and DOM verificatio
   assert.doesNotMatch(js,/eval\(|new Function\(/);
 });
 
-test('Chrome reload helper recognizes the current ANCO extension name',async()=>{
+test('Chrome reload helper recognizes the current Windows AI Bridge extension name',async()=>{
   const ps=await readFile(new URL('../scripts/Reload-ChromeExtension.ps1',import.meta.url),'utf8');
-  assert.match(ps,/ANCO Local Agent/);
+  assert.match(ps,/Windows AI Bridge/);
   assert.match(ps,/Chrome Target/);
   assert.match(ps,/IsTargetExtensionName/);
 });
