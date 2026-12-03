@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"wab-update-v086-1796264577413","action":"agent.update","sessionId":"wab-actions-live","expiresAt":"2026-12-03T02:32:57.414Z"}
+```
