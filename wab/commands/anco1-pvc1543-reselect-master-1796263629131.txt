@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-pvc1543-reselect-master-1796263629131","action":"browser.click","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:12:09.131Z","site":"http://localhost/anco1/","controlId":"c45","pageToken":"115c10f72a6fa7b39850cde2"}
+```
