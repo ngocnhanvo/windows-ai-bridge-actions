@@ -35,7 +35,10 @@ test('status returns only bounded UI aggregates, not IDs or secrets',()=>{
 test('extension dispatches every scoped transfer job to the UI control handler',async()=>{
   const {readFile}=await import('node:fs/promises');
   const source=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
-  const dispatch=source.match(/const data=job.kind[^\n]+/)[0];
+  const start=source.indexOf("const data=job.kind==='bind'");
+  const end=source.indexOf("await api('/v1/result'",start);
+  assert.ok(start>=0 && end>start,'the complete multi-line dispatch must exist');
+  const dispatch=source.slice(start,end);
   for(const stage of ['status','confirm','prepare','effect'])
     assert.ok(dispatch.includes("'anco1.transfer."+stage+"'"));
 });

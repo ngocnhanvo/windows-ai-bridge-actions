@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "50c7d7938064db887b44a1b47ac3882baad2890b",
+  "originCommit": "6639fc7530c14e1c7d54eac1261117b2b96108a7",
   "note": "Reviewed ANCO Local Agent extension v0.9.9: independent session-scoped site tab pins; no focus stealing; fail-closed on tab closure/restart; menu verification.",
   "files": [
     {
@@ -198,7 +198,7 @@
     },
     {
       "path": "tests/anco1-transfer.test.mjs",
-      "sha1": "cecec9b985f11b61d719119230bc312553622262"
+      "sha1": "9a70c4fee5cb54d2057ed508c4dd5bd360d7537f"
     },
     {
       "path": "tests/bridge.test.mjs",
