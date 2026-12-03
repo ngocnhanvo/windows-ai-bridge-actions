@@ -988,8 +988,13 @@ async function operateControls(task) {
 
   if(task.kind==='grid.schema'||task.kind==='grid.read'){
     const reject=code=>({status:'unavailable',code,url:beforeUrl});
-    // Scope by reviewed jqGrid structure, not the business module name.
-    if(!anco1Scope() || chosen.kind!=='gridinfo' ||
+    const ahlOrderSchema=task.kind==='grid.schema' &&
+      origin==='http://localhost' &&
+      desired.pathname.toLowerCase()==='/anhiepluc/' &&
+      location.pathname.toLowerCase()==='/anhiepluc/mainpage.aspx' &&
+      ['gridMD_00_DSDHJQGS','gridMD_01_DDSDHJQGS'].includes(el?.id);
+    // AHL may read column names only, never row values or other AHL grids.
+    if((!anco1Scope()&&!ahlOrderSchema) || chosen.kind!=='gridinfo' ||
        !/^gridMD_[A-Za-z0-9_]{1,76}$/.test(el.id||'') ||
        el.id.endsWith('_frozen') || !el.matches('table.ui-jqgrid-btable'))return reject('ACTION_BLOCKED');
     const table=el, id=table.id, box=table.closest('.ui-jqgrid');

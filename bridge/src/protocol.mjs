@@ -71,7 +71,12 @@ export function parseCommand(body) {
       } catch { throw new Error('BAD_TARGET_SITE'); }
     }
   } else if (Object.hasOwn(command, 'site')) throw new Error('SITE_NOT_APPLICABLE');
-  if(['browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command.action) && command.site!=='http://localhost/anco1/')
+  // Read-only column metadata is available on the two reviewed AHL order grids.
+  // AHL cannot use browser.grid.read or unit/transfer reads.
+  if(command.action==='browser.grid.schema'){
+    if(!['http://localhost/anco1/','http://localhost/anhiepluc/'].includes(command.site))
+      throw new Error('BAD_TARGET_SITE');
+  }else if(['browser.unit.read','browser.grid.read'].includes(command.action) && command.site!=='http://localhost/anco1/')
     throw new Error('BAD_TARGET_SITE');
   if(command.action==='browser.menu.open') {
     if(!['http://localhost/anco1/','http://localhost/ancotrading/'].includes(command.site)) throw new Error('BAD_TARGET_SITE');

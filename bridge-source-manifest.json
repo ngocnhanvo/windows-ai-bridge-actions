@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "8af4af78a62e9fca9f2952958eb512d9773025a4",
-  "note": "Reviewed ANCO Local Agent 0.9.12: Anco1, AncoTrading and AnhHiepLuc pinned tabs, strict localhost app route isolation and existing popup tracking",
+  "originCommit": "1a1d850c0db9f07cbe34315ae500d7e81f9fc193",
+  "note": "Reviewed AHL read-only UI schema for exact two order grids; prohibited AHL cell reads and mutations",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "1eb3d9d40256947b2f40a0b3902b9bbab12c8a93"
+      "sha1": "e5787067728b5dc8122cc636060e0ebc6703e770"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "0b85ae2fc8c7eb1d14c79741e4e6175cc20438f3"
+      "sha1": "86753723c2d69b9d2f2661e3992f6ef65a5dba0c"
     },
     {
       "path": "extension/popup.html",
@@ -122,7 +122,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "75cfb8322b93610b4024564ab74f7ba70a3c4a0b"
+      "sha1": "0a8b64f379bffee2bbdd6836c3b4bfcda3e32a87"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -166,7 +166,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "f40c9be7aafad897cb1dc86bd2e3bec40c6cb0c2"
+      "sha1": "bc3b83c8d764232a0d8aac581d1630ade9039542"
     },
     {
       "path": "src/public-tools.mjs",
@@ -195,6 +195,10 @@
     {
       "path": "tests/active-tab.test.mjs",
       "sha1": "f81f2a972f671da0e7ca825502da2e1e4bfb95af"
+    },
+    {
+      "path": "tests/ahl-order-schema.test.mjs",
+      "sha1": "bb3cb56a42b380c6fc651f453fe32909b834e1ac"
     },
     {
       "path": "tests/anco1-transfer.test.mjs",

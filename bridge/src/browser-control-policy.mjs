@@ -88,8 +88,14 @@ export function sanitizeBrowserControlResult(raw, config, command) {
   }
   if(['browser.grid.schema','browser.grid.read'].includes(command.action)){
     const fail=()=>({status:'error',result:{code:'BAD_GRID_RESPONSE'}});
-    if(command.site!=='http://localhost/anco1/'||url.origin!=='http://localhost'||
-       url.pathname.toLowerCase()!=='/anco1/mainpage.aspx'||raw.controlId!==command.controlId||
+    const ancoPage=command.site==='http://localhost/anco1/' &&
+      url.pathname.toLowerCase()==='/anco1/mainpage.aspx';
+    const ahlOrderSchema=command.action==='browser.grid.schema' &&
+      command.site==='http://localhost/anhiepluc/' &&
+      url.pathname.toLowerCase()==='/anhiepluc/mainpage.aspx' &&
+      ['gridMD_00_DSDHJQGS','gridMD_01_DDSDHJQGS'].includes(raw.gridId);
+    if((!ancoPage&&!ahlOrderSchema)||url.origin!=='http://localhost'||
+       raw.controlId!==command.controlId||
        typeof raw.gridId!=='string'||!GRID_ID.test(raw.gridId)||raw.gridId.endsWith('_frozen')||
        !PAGE_TOKEN.test(raw.gridToken??'')||!Array.isArray(raw.columns)||
        raw.columns.length<1||raw.columns.length>128)return fail();
