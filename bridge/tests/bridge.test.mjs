@@ -129,6 +129,7 @@ test('Actions channel executes one command and writes one result file',async()=>
 test('GitHub Actions channel resolves immutable head and uses PAT only for result write',async()=>{
   const requests=[];
   const sha='a'.repeat(40);
+  let headCalls=0;
   const fetchImpl=async(url,options)=>{
     requests.push({url,options});
     if(url.endsWith('/'+sha+'/wab/queue.json'))return {ok:true,status:200,text:async()=>JSON.stringify(['action-ping1'])};
@@ -136,10 +137,11 @@ test('GitHub Actions channel resolves immutable head and uses PAT only for resul
     if(url.endsWith('/'+sha+'/wab/results/action-ping1.txt'))return {ok:false,status:404,text:async()=>''};
     return {ok:true,status:201,json:async()=>({content:{sha:'x'}})};
   };
-  const ch=new GitHubActionsChannel({repo:'ngocnhanvo/windows-ai-bridge-actions',token:'secret',fetchImpl,headResolver:async()=>sha});
+  const ch=new GitHubActionsChannel({repo:'ngocnhanvo/windows-ai-bridge-actions',token:'secret',fetchImpl,headResolver:async()=>{headCalls++;return sha;}});
   const commands=await ch.listCommands();
   assert.equal(commands[0].id,'action-ping1');
-  assert.equal(await ch.hasResult('action-ping1'),false);
+  assert.equal(await ch.hasResult('action-ping1',commands[0].ref),false);
+  assert.equal(headCalls,1);
   await ch.postResult(cmd('action-ping1'),'{}\n');
   const reads=requests.filter(x=>x.options.method==='GET');
   const writes=requests.filter(x=>x.options.method==='PUT');
@@ -148,4 +150,11 @@ test('GitHub Actions channel resolves immutable head and uses PAT only for resul
   assert.equal(writes.length,1);
   assert.ok(writes[0].url.startsWith('https://api.github.com/repos/ngocnhanvo/windows-ai-bridge-actions/contents/wab/results/'));
   assert.equal(writes[0].options.headers.Authorization,'Bearer secret');
+});
+
+
+test('runtime command polling is capped at five seconds in agent',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const source=await readFile(new URL('../src/agent.mjs',import.meta.url),'utf8');
+  assert.ok(source.includes('Math.min(config.pollIntervalMs, 5000)'));
 });

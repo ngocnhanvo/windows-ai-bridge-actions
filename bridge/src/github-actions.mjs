@@ -71,14 +71,15 @@ export class GitHubActionsChannel {
     const out=[];
     for(const id of ids){
       const body=await this.readRaw('wab/commands/'+id+'.txt',{ref});
-      out.push({key:'wab/commands/'+id+'.txt',id,body});
+      out.push({key:'wab/commands/'+id+'.txt',id,body,ref});
     }
     return out;
   }
-  async hasResult(id){
+  async hasResult(id,ref=null){
     if(!SAFE_ID.test(id??''))return false;
-    const ref=await this.resolveHead();
-    return (await this.readRaw('wab/results/'+id+'.txt',{allow404:true,ref}))!==null;
+    const head=ref??await this.resolveHead();
+    if(!SHA.test(head??''))throw new Error('BAD_HEAD_SHA');
+    return (await this.readRaw('wab/results/'+id+'.txt',{allow404:true,ref:head}))!==null;
   }
   async putNewText(path,body,message){
     if(typeof body!=='string'||body.length>8192)throw new Error('BAD_RESULT_BODY');

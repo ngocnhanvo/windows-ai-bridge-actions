@@ -14,13 +14,16 @@ const channel = new GitHubActionsChannel({repo:config.commandRepo,token});
 const activeTabRelay = await startActiveTabRelay(config);
 if (config.browserBridge?.enabled && !activeTabRelay) console.warn('[bridge] Local Chrome bridge unavailable: address or port already in use');
 const once = process.argv.includes('--once');
+// Runtime command transport is interactive: cap the command-channel poll at 5s.
+// Existing local configs may still contain the historical 20s interval.
+const commandPollIntervalMs = Math.min(config.pollIntervalMs, 5000);
 let closing = false;
 let pendingUpdate = false;
 process.on('SIGINT', () => { closing = true; });
 process.on('SIGTERM', () => { closing = true; });
 
 try {
-  console.log('[bridge] Started; command channel GitHub Actions repo ' + config.commandRepo);
+  console.log('[bridge] Started; command channel GitHub Actions repo ' + config.commandRepo + '; poll ' + commandPollIntervalMs + 'ms');
   do {
     if (closing || await isStopped(directory)) break;
     try {
@@ -36,7 +39,7 @@ try {
       // No secrets, issue bodies, HTTP response bodies or environment variables in logs.
       console.error('[bridge] Poll failed: ' + String(error.message).replace(/[^A-Z0-9_ -]/gi, '').slice(0, 90));
     }
-    if (!once && !closing) await new Promise(resolve => setTimeout(resolve, config.pollIntervalMs));
+    if (!once && !closing) await new Promise(resolve => setTimeout(resolve, commandPollIntervalMs));
   } while (!once && !closing);
 } finally {
   if (activeTabRelay) await activeTabRelay.close();

@@ -62,7 +62,7 @@ jobs:
               node --input-type=module -e "import {readFileSync} from 'node:fs'; import {parseActionResult} from './bridge/src/protocol.mjs'; const r=parseActionResult(readFileSync('wab-result.txt','utf8')); if(!r||r.id!==process.env.COMMAND_ID)throw new Error('Invalid result'); console.log('Result status: '+r.status); console.log('Result code: '+(r.result?.code ?? 'OK')); if(r.status!=='ok')process.exitCode=1;"
               exit $?
             fi
-            sleep 2
+            sleep 1
           done
           echo "No result. Ensure Windows AI Bridge CMD is running and its PAT can access this repo with Contents: Read and write."
           exit 1

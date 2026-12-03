@@ -155,7 +155,8 @@ export async function processActionsOnce({channel,config,directory,activeTabRela
     if(!command||command.id!==message.id)continue;
     const key='actions:'+message.key;
     let entry=state.commands[key];
-    if(await channel.hasResult(command.id)){
+    if(entry?.phase==='done')continue;
+    if(await channel.hasResult(command.id,message.ref)){
       if(!entry||entry.phase!=='done'){state.commands[key]={phase:'done',id:command.id};await writeState(state,directory);}
       continue;
     }

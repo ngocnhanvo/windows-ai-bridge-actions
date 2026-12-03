@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "5fb524a9e00bcd7c9dc4ca222c8a71e18e02ae02",
-  "note": "Reviewed Bridge v0.8.6: jqGrid _search flag no longer blocks transfer when the visible filter toolbar is empty; DOM filter checks remain enforced.",
+  "originCommit": "8106de29eebd42212c7ad2543969a60a7924dcda",
+  "note": "Reviewed Bridge v0.8.7 latency optimization: command polling capped at 5s, immutable head reused within each poll, completed journal entries skip remote result lookup.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "8e29bbafc2ed53a2d9b8490490a8a8b325684b01"
+      "sha1": "4507653030787c4d52326b4f71f94fbe79019075"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/agent.mjs",
-      "sha1": "4eca2c91c575a1c12dabe84a9edc0dab21e208a3"
+      "sha1": "44a92de638b71449f644c42f20b040e8f239dd4b"
     },
     {
       "path": "src/anco1-transfer.mjs",
@@ -130,7 +130,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "1a41fa261cc8f23aedcb2f0cde3e5b3b4ed6f5d4"
+      "sha1": "5ca854237d2ef8c55fe3f2f46fa754d6e3649149"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -138,7 +138,7 @@
     },
     {
       "path": "src/github-actions.mjs",
-      "sha1": "5f5e0d914ba1ab10402323d0af35ed51f68135e0"
+      "sha1": "4e70e7b9264d7db837c260ee4cf07cb274ce340e"
     },
     {
       "path": "src/github.mjs",
@@ -182,7 +182,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "6e394c144676393d27f3b230cf43621d63cb18bc"
+      "sha1": "11b786e5a831705366d5e1cc828717aece6c691e"
     },
     {
       "path": "tests/browser-controls.test.mjs",
