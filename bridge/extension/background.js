@@ -898,7 +898,17 @@ async function operateControls(task) {
     if(desired.pathname.toLowerCase()==='/anhiepluc/' && menuMeta?.role==='group'){
       const submenu=chosen.el.nextElementSibling;
       if(!submenu?.matches?.('table'))return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
-      submenu.style.display=submenu.style.display==='none'?'':'none';
+      const opening=submenu.style.display==='none' || !visible(submenu);
+      submenu.classList.toggle('menu_btndanhan',opening);
+      if(opening){
+        submenu.style.removeProperty('display');
+        if(!visible(submenu))submenu.style.display='table';
+        chosen.el.style.padding='4px 0 3px 0';
+      }else{
+        submenu.style.display='none';
+        submenu.classList.remove('menu_btndanhan');
+        chosen.el.style.padding='0px 0 3px 0';
+      }
     }else chosen.el.click();
     const deadline=Date.now()+5000;
     let latest=controls,newToken=beforeToken,verified=false;
