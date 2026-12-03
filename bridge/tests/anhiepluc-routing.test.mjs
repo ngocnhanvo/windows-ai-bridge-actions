@@ -22,7 +22,7 @@ function getSelector(){
     tabs:{get:async id=>{const t=all.find(t=>t.id===id);if(!t)throw Error('TAB_CLOSED');return t;},
       query:async()=>all},
     storage:{local:{get:async()=>local,set:async x=>Object.assign(local,x),remove:async()=>{}},
-      session:{get:async()=>session}}
+      session:{get:async()=>session,set:async x=>Object.assign(session,x)}}
   };
   const helpers=source.slice(source.indexOf('function assistantTab('),source.indexOf('\nasync function refreshBinding('));
   const tabGetter=source.slice(source.indexOf('async function getTargetTab('),source.indexOf('\nfunction isSiteDenied('));
