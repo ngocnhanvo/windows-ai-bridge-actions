@@ -217,7 +217,17 @@ async function getTargetTab(targetSite=null) {
       if(strictPinnedSites?.[tag]===true){
         const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
         const tabId=pinnedSiteTabs?.[tag];
-        if(!Number.isInteger(tabId))return null;
+        if(!Number.isInteger(tabId)){
+          // AHL extension reloads can clear storage.session while the explicitly
+          // bound Chrome window and its sole AHL tab remain unchanged. Recover
+          // only that exact unambiguous AHL target; never guess among tabs.
+          if(tag!=='anhiepluc' || !Number.isInteger(boundWindowId))return null;
+          const tabs=await chrome.tabs.query({windowId:boundWindowId});
+          const matches=tabs.filter(t=>availableTab(t)&&matchesTarget(t.url,targetSite));
+          if(matches.length!==1)return null;
+          await chrome.storage.session.set({pinnedSiteTabs:{...(pinnedSiteTabs||{}),[tag]:matches[0].id}});
+          return matches[0];
+        }
         try{
           const pinned=await chrome.tabs.get(tabId);
           return availableTab(pinned)&&matchesTarget(pinned.url,targetSite)?pinned:null;
