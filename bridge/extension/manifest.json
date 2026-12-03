@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "ANCO Local Agent — Chrome Target",
-  "short_name": "ANCO Local Agent",
-  "version": "0.9.18",
-  "description": "Reuse existing Chrome with stable profile routing; browser actions stay on an explicitly pinned site tab without stealing focus.",
+  "name": "Windows AI Bridge — Chrome Target",
+  "short_name": "Windows AI Bridge",
+  "version": "0.10.0",
+  "description": "Project-agnostic browser bridge: operate only explicitly pinned HTTP/HTTPS tabs selected by the project site context.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzT6D3I0hR9U+DO1GftN6VXGSUeM5OPeFWO6uEfjzt+X9c/u9aIsTY3ruJtzFdI9rBanRm6RjiB35V1uZi4BfAr2MCLe1I4VTwcUpHFFqJURl75J9c0eaEPI0MTrGbKsa92PsAie84oyHIUrnQ1lbW3zZE6HUap/4zFNreCQGBQZWMhqdD8AJJFGi11r5GdH3bY5kMQYyLyQDeTo/01CdHzJGb628JFvmw9MWBH7Nvih+RbL4HhIGExxmqi/TbBhgBwQAbIzryWVPYNBSFsz3FxeUTVI6d9HCHHR3ZHxMpMpV1TzrkmRrXBxorjRSrq5LGTyH/sch2V8U6DiH60SnBQIDAQAB",
   "minimum_chrome_version": "120",
   "permissions": [
