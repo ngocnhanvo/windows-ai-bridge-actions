@@ -12,7 +12,7 @@ function getSelector(){
   const all=[
     {id:10,windowId:1,url:'http://localhost/anco1/MainPage.aspx'},
     {id:20,windowId:2,url:'http://localhost/ancotrading/Default-Security.aspx'},
-    {id:30,windowId:3,url:'http://localhost/AnhHiepLuc/MainPage.aspx',active:false},
+    {id:30,windowId:3,url:'http://localhost/ANHIEPLUC/MainPage.aspx',active:false},
     {id:31,windowId:3,url:'http://localhost/anhiepluc/MainPage.aspx',active:true},
     {id:32,windowId:3,url:'https://example.org/'}
   ];
@@ -40,7 +40,7 @@ function getSelector(){
 test('AnhHiepLuc is recognized only by exact localhost path prefix',()=>{
   const f=getSelector();
   assert.equal(f.api.knownTargetTag('http://localhost/anhiepluc/MainPage.aspx'),'anhiepluc');
-  assert.equal(f.api.knownTargetTag('http://localhost/AnhHiepLuc/MainPage.aspx'),'anhiepluc');
+  assert.equal(f.api.knownTargetTag('http://localhost/ANHIEPLUC/MainPage.aspx'),'anhiepluc');
   for(const bad of [
     'https://localhost/anhiepluc/MainPage.aspx',
     'http://example.com/anhiepluc/MainPage.aspx',

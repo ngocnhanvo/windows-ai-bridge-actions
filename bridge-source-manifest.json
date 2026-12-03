@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "9778d2f051b195eb64fd65c8d9a1c3d26ca8925b",
+  "originCommit": "8af4af78a62e9fca9f2952958eb512d9773025a4",
   "note": "Reviewed ANCO Local Agent 0.9.12: Anco1, AncoTrading and AnhHiepLuc pinned tabs, strict localhost app route isolation and existing popup tracking",
   "files": [
     {
@@ -202,7 +202,7 @@
     },
     {
       "path": "tests/anhiepluc-routing.test.mjs",
-      "sha1": "f771d127f57a96fd2f28b15463c33716ca437505"
+      "sha1": "d2a86ab0c3e6360b2c7b6a4bb15715cd22e791c8"
     },
     {
       "path": "tests/bridge.test.mjs",
