@@ -22,7 +22,7 @@ const cmd=()=>({
 });
 const CLIENT_ID='a'.repeat(32);
 function clientHeaders(token,browser='chrome',origin=EXTENSION_ORIGIN){
-  return {'Origin':origin,'X-WAB-Client':'v1','X-WAB-Token':token,'X-WAB-Browser':browser,'X-WAB-Session':CLIENT_ID,'X-WAB-Features':'target-site-v1'};
+  return {'Origin':origin,'X-WAB-Client':'v1','X-WAB-Token':token,'X-WAB-Browser':browser,'X-WAB-Session':CLIENT_ID,'X-WAB-Features':'target-site-v1,target-tags-v1','X-WAB-Targets':'ancotrading'};
 }
 function fetchLocal(port,path,headers,extra={}){
   return fetch('http://127.0.0.1:'+port+path,{headers, ...extra});
@@ -174,4 +174,116 @@ test('relay reports disconnected extension immediately rather than hanging',asyn
     const result=await relay.requestSnapshot();
     assert.deepEqual(result,{status:'unavailable',result:{code:'BROWSER_EXTENSION_OFFLINE'}});
   }finally{await relay.close()}
+});
+
+
+test('profile-scoped job is leased only to the configured bound Chrome window',async()=>{
+  const relay=new ActiveTabRelay(config,{port:0});
+  await relay.start();
+  try{
+    const connect=await fetchLocal(relay.port,'/v1/connect',{'X-WAB-Client':'v1','Origin':EXTENSION_ORIGIN});
+    const {token}=await connect.json();
+    const workHeaders={...clientHeaders(token),'X-WAB-Profile':'work','X-WAB-Window':'bound'};
+    let res=await fetchLocal(relay.port,'/v1/poll',workHeaders);
+    assert.equal((await res.json()).job,null);
+
+    const future=relay.requestSnapshot('http://localhost/ancotrading/','anco');
+
+    res=await fetchLocal(relay.port,'/v1/poll',workHeaders);
+    assert.equal((await res.json()).job,null);
+
+    const unbound={...clientHeaders(token),'X-WAB-Profile':'anco','X-WAB-Window':'unbound'};
+    res=await fetchLocal(relay.port,'/v1/poll',unbound);
+    assert.equal((await res.json()).job,null);
+
+    const ancoHeaders={...clientHeaders(token),'X-WAB-Profile':'anco','X-WAB-Window':'bound'};
+    res=await fetchLocal(relay.port,'/v1/poll',ancoHeaders);
+    const {job}=await res.json();
+    assert.match(job.id,/^[a-f0-9]{32}$/);
+
+    res=await fetchLocal(relay.port,'/v1/result',ancoHeaders,{
+      method:'POST',headers:{...ancoHeaders,'Content-Type':'application/json'},
+      body:JSON.stringify({id:job.id,data:{
+        status:'ok',browser:'chrome',url:'http://localhost/ancotrading/Default.aspx',
+        elements:{buttons:1,inputs:0,tables:0,links:1},ui:{navigation:['ANCO'],actions:[]}
+      }})
+    });
+    assert.equal(res.status,200);
+    const outcome=await future;
+    assert.equal(outcome.status,'ok');
+    assert.equal(outcome.result.path,'/ancotrading/Default.aspx');
+  }finally{await relay.close();}
+});
+
+
+test('single connected unbound extension can persist one explicit profile/window binding',async()=>{
+  const relay=new ActiveTabRelay(config,{port:0});
+  await relay.start();
+  try{
+    const connect=await fetchLocal(relay.port,'/v1/connect',{'X-WAB-Client':'v1','Origin':EXTENSION_ORIGIN});
+    const {token}=await connect.json();
+    const unbound={...clientHeaders(token),'X-WAB-Profile':'','X-WAB-Window':'unbound','X-WAB-Targets':'anco1'};
+    let res=await fetchLocal(relay.port,'/v1/poll',unbound);
+    assert.equal((await res.json()).job,null);
+    assert.equal(relay.getStatus().result.clients.length,1);
+    assert.equal(relay.getStatus().result.clients[0].windowBound,false);
+
+    const future=relay.requestBind('main','http://localhost/anco1/');
+    res=await fetchLocal(relay.port,'/v1/poll',unbound);
+    const {job}=await res.json();
+    assert.equal(job.kind,'bind');
+    assert.equal(job.bindProfile,'main');
+    assert.equal(job.targetSite,'http://localhost/anco1/');
+
+    const bound={...clientHeaders(token),'X-WAB-Profile':'main','X-WAB-Window':'bound'};
+    res=await fetchLocal(relay.port,'/v1/result',bound,{
+      method:'POST',headers:{...bound,'Content-Type':'application/json'},
+      body:JSON.stringify({id:job.id,data:{
+        browser:'chrome',status:'ok',code:'WINDOW_BOUND',profile:'main',windowBound:true
+      }})
+    });
+    assert.equal(res.status,200);
+    assert.deepEqual(await future,{status:'ok',result:{code:'WINDOW_BOUND',profile:'main',windowBound:true}});
+  }finally{await relay.close();}
+});
+
+
+test('bind selects only the connected Chrome client advertising the requested target tag',async()=>{
+  const relay=new ActiveTabRelay(config,{port:0});
+  await relay.start();
+  try{
+    const connect=await fetchLocal(relay.port,'/v1/connect',{'X-WAB-Client':'v1','Origin':EXTENSION_ORIGIN});
+    const {token}=await connect.json();
+    const base={'Origin':EXTENSION_ORIGIN,'X-WAB-Client':'v1','X-WAB-Token':token,
+      'X-WAB-Browser':'chrome','X-WAB-Features':'target-site-v1,controls-v1,target-tags-v1',
+      'X-WAB-Profile':'','X-WAB-Window':'unbound'};
+    const anco={...base,'X-WAB-Session':'1'.repeat(32),'X-WAB-Targets':'anco1'};
+    const trading={...base,'X-WAB-Session':'2'.repeat(32),'X-WAB-Targets':'ancotrading'};
+    let res=await fetchLocal(relay.port,'/v1/poll',anco);
+    assert.equal((await res.json()).job,null);
+    res=await fetchLocal(relay.port,'/v1/poll',trading);
+    assert.equal((await res.json()).job,null);
+    assert.equal(relay.getStatus().result.clients.length,2);
+
+    const future=relay.requestBind('main','http://localhost/anco1/');
+
+    res=await fetchLocal(relay.port,'/v1/poll',trading);
+    assert.equal((await res.json()).job,null,'ancotrading client must not receive an Anco1 bind');
+
+    res=await fetchLocal(relay.port,'/v1/poll',anco);
+    const {job}=await res.json();
+    assert.equal(job.kind,'bind');
+    assert.equal(job.bindProfile,'main');
+    assert.equal(job.targetSite,'http://localhost/anco1/');
+
+    const ancoBound={...anco,'X-WAB-Profile':'main','X-WAB-Window':'bound'};
+    res=await fetchLocal(relay.port,'/v1/result',ancoBound,{
+      method:'POST',headers:{...ancoBound,'Content-Type':'application/json'},
+      body:JSON.stringify({id:job.id,data:{
+        browser:'chrome',status:'ok',code:'WINDOW_BOUND',profile:'main',windowBound:true
+      }})
+    });
+    assert.equal(res.status,200);
+    assert.deepEqual(await future,{status:'ok',result:{code:'WINDOW_BOUND',profile:'main',windowBound:true}});
+  }finally{await relay.close();}
 });

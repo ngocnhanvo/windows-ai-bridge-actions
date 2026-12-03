@@ -25,7 +25,7 @@ const command=(action)=>({
 const headers=(secret)=>({
   'Origin':EXTENSION_ORIGIN,'X-WAB-Client':'v1','X-WAB-Token':secret,
   'X-WAB-Browser':'chrome','X-WAB-Session':'b'.repeat(32),
-  'X-WAB-Features':'target-site-v1,controls-v1'
+  'X-WAB-Features':'target-site-v1,controls-v1,target-tags-v1','X-WAB-Targets':'ancotrading'
 });
 
 test('control commands require precise site, page digest and bounded control IDs',()=>{

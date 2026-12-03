@@ -9,7 +9,7 @@ const SAFE_CONTROL = /^c(?:[0-9]|[1-4][0-9])$/;
 const SAFE_PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const SAFE_TOOL = /^[a-z][a-z0-9-]{2,31}$/;
 const TRANSFER_ACTIONS = new Set(['browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect']);
-const ACTIONS = new Set([...TRANSFER_ACTIONS,'ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.click', 'browser.fill', 'browser.unit.read', 'browser.grid.schema', 'browser.grid.read', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
+const ACTIONS = new Set([...TRANSFER_ACTIONS,'ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.menu.open', 'browser.click', 'browser.fill', 'browser.unit.read', 'browser.grid.schema', 'browser.grid.read', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
 const MAX_TTL_MS = 15 * 60 * 1000;
 export function parseExcelRange(value) {
   if (typeof value !== 'string' || value.length > 25) throw new Error('BAD_EXCEL_RANGE');
@@ -36,7 +36,7 @@ export function parseCommand(body) {
   let command;
   try { command = JSON.parse(match[1]); } catch { throw new Error('BAD_COMMAND_JSON'); }
   if (!command || typeof command !== 'object' || Array.isArray(command)) throw new Error('BAD_COMMAND_OBJECT');
-  const fields = ['id', 'action', 'sessionId', 'expiresAt', 'appId', 'pageId', 'processName', 'site', 'controlId', 'pageToken', 'value', 'toolId', 'workbookName', 'sheetName', 'range', 'gridToken', 'columns', 'rowMode', 'rowStart', 'rowCount', 'documentNumber'];
+  const fields = ['id', 'action', 'sessionId', 'expiresAt', 'appId', 'pageId', 'processName', 'site', 'controlId', 'pageToken', 'value', 'toolId', 'workbookName', 'sheetName', 'range', 'gridToken', 'columns', 'rowMode', 'rowStart', 'rowCount', 'documentNumber', 'menuLabel'];
   if (Object.keys(command).some(key => !fields.includes(key))) throw new Error('UNKNOWN_FIELD');
   if (!SAFE_ID.test(command.id ?? '')) throw new Error('BAD_COMMAND_ID');
   if (!SAFE_ID.test(command.sessionId ?? '')) throw new Error('BAD_SESSION_ID');
@@ -57,7 +57,7 @@ export function parseCommand(body) {
   } else if (Object.hasOwn(command,'documentNumber')) throw new Error('TRANSFER_FIELDS_NOT_APPLICABLE');
   if (command.action === 'browser.site.block' || command.action === 'browser.site.unblock') {
     if (!SAFE_SITE.test(command.site ?? '')) throw new Error('BAD_SITE_PATTERN');
-  } else if (TRANSFER_ACTIONS.has(command.action) || ['browser.active','browser.controls','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command.action)) {
+  } else if (TRANSFER_ACTIONS.has(command.action) || ['browser.active','browser.controls','browser.menu.open','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command.action)) {
     // Optional target filter: the user can name AncoTrading without registering
     // every future app. Without a matching tab, read nothing else.
     if (command.action !== 'browser.active' && !Object.hasOwn(command,'site')) throw new Error('SITE_REQUIRED');
@@ -73,6 +73,11 @@ export function parseCommand(body) {
   } else if (Object.hasOwn(command, 'site')) throw new Error('SITE_NOT_APPLICABLE');
   if(['browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command.action) && command.site!=='http://localhost/anco1/')
     throw new Error('BAD_TARGET_SITE');
+  if(command.action==='browser.menu.open') {
+    if(!['http://localhost/anco1/','http://localhost/ancotrading/'].includes(command.site)) throw new Error('BAD_TARGET_SITE');
+    if(typeof command.menuLabel!=='string'||command.menuLabel.length<1||command.menuLabel.length>96||
+       command.menuLabel!==command.menuLabel.trim()||/[\u0000-\u001f\u007f]/.test(command.menuLabel)) throw new Error('BAD_MENU_LABEL');
+  } else if(Object.hasOwn(command,'menuLabel')) throw new Error('MENU_FIELD_NOT_APPLICABLE');
   if ((TRANSFER_ACTIONS.has(command.action) && command.action !== 'browser.anco1.transfer.status') || ['browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command.action)) {
     if (!SAFE_CONTROL.test(command.controlId ?? '')) throw new Error('BAD_CONTROL_ID');
     if (!SAFE_PAGE_TOKEN.test(command.pageToken ?? '')) throw new Error('BAD_PAGE_TOKEN');

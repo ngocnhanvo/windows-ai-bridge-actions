@@ -5,7 +5,7 @@ const ERROR_CODES = new Set([
   'TARGET_TAB_NOT_FOUND','NO_WORK_TAB','BROWSER_TAB_UNAVAILABLE','TAB_NOT_HTTP',
   'SITE_BLOCKED','BROWSER_EXTENSION_PERMISSION_REQUIRED','ACTIVE_TAB_CHANGED',
   'CONTROL_NOT_FOUND','PAGE_CHANGED','CONTROL_NOT_ACTIONABLE','SENSITIVE_FIELD',
-  'ACTION_BLOCKED','VALUE_REJECTED','BROWSER_CONTROL_UNSUPPORTED',
+  'ACTION_BLOCKED','VALUE_REJECTED','BROWSER_CONTROL_UNSUPPORTED','MENU_TARGET_NOT_FOUND','MENU_AMBIGUOUS','MENU_VERIFY_TIMEOUT',
   'GRID_STRUCTURE','GRID_CHANGED','GRID_COLUMN_BLOCKED','GRID_RANGE',
   'TRANSFER_STATE','TRANSFER_GRID_MISMATCH','TRANSFER_QUANTITY','TRANSFER_DIALOG_MISMATCH','TEST_TRANSFER_GUARD_REQUIRED',
   ...['CODE','NAME'].flatMap(field=>['FILTER','ALIAS','CELL','HIDDEN','EDITOR','FORMAT'].map(reason=>'UNIT_'+field+'_'+reason))
@@ -71,6 +71,19 @@ export function sanitizeBrowserControlResult(raw, config, command) {
     return {status:'ok',result:{
       browser:raw.browser,origin:url.origin,path,pageToken:raw.pageToken,controls,
       note:'Control labels only, no input values or passwords; IDs are valid for this exact page snapshot'
+    }};
+  }
+  if(command.action==='browser.menu.open'){
+    const allowedSite=['http://localhost/anco1/','http://localhost/ancotrading/'].includes(command.site);
+    const grids=raw.gridIds;
+    if(!allowedSite||raw.code!=='MENU_OPENED'||raw.menuLabel!==command.menuLabel||
+       !Array.isArray(grids)||grids.length>6||new Set(grids).size!==grids.length||
+       grids.some(x=>typeof x!=='string'||!GRID_ID.test(x)))
+      return {status:'error',result:{code:'BAD_CONTROL_ACTION_RESULT'}};
+    return {status:'ok',result:{
+      code:'MENU_OPENED',browser:raw.browser,origin:url.origin,path,
+      menuLabel:sanitizeUiLabel(raw.menuLabel),gridIds:[...grids],
+      note:'Menu/module navigation completed and a changed browser snapshot was verified'
     }};
   }
   if(['browser.grid.schema','browser.grid.read'].includes(command.action)){

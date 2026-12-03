@@ -24,6 +24,11 @@ $script:omniboxMatches=$false
 $script:chromeWindowCount=0
 $script:developerModeToggleFound=$false
 $script:developerModeToggled=$false
+function IsTargetExtensionName([string]$name) {
+    return (($name -match '(?i)ANCO Local Agent') -and ($name -match '(?i)Chrome Target')) -or
+           (($name -match '(?i)Windows AI Bridge') -and ($name -match '(?i)Active Tab'))
+}
+
 function Result([string]$status,[string]$code) {
     [pscustomobject]@{
         status=$status; code=$code
@@ -100,6 +105,23 @@ public static class WabReloadForeground {
                     return $true
                 }
             }
+
+            # Chrome 158 may not expose a stable manager title/omnibox value.
+            # A uniquely named ANCO extension card is an equally strict proof:
+            # ordinary webpages cannot surface this browser-internal card.
+            $targetCount=0
+            $nodes=$candidate.FindAll(
+                [System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($node in $nodes) {
+                try {
+                    if (IsTargetExtensionName ([string]$node.Current.Name)) {
+                        $targetCount++
+                    }
+                } catch {}
+            }
+            $script:targetMatches=[Math]::Max($script:targetMatches,$targetCount)
+            if ($targetCount -eq 1) { return $true }
         } catch {}
         return $false
     }
@@ -193,8 +215,7 @@ public static class WabReloadForeground {
             foreach ($node in $nodes) {
                 try {
                     $name=[string]$node.Current.Name
-                    if ($name -match '(?i)Windows AI Bridge' -and
-                        $name -match '(?i)Active Tab') {
+                    if (IsTargetExtensionName $name) {
                         $matches += $node
                     }
                 } catch {}
@@ -267,7 +288,7 @@ public static class WabReloadForeground {
                 try {
                     $name=[string]$item.Current.Name
                     $id=[string]$item.Current.AutomationId
-                    if ($name -match '(?i)Windows AI Bridge' -and $name -match '(?i)Active Tab') {
+                    if (IsTargetExtensionName $name) {
                         $targetNodes+=,$item
                     }
                     $help=[string]$item.Current.HelpText

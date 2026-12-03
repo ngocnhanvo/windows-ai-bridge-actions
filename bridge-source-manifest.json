@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "8106de29eebd42212c7ad2543969a60a7924dcda",
-  "note": "Reviewed Bridge v0.8.7 latency optimization: command polling capped at 5s, immutable head reused within each poll, completed journal entries skip remote result lookup.",
+  "originCommit": "50c7d7938064db887b44a1b47ac3882baad2890b",
+  "note": "Reviewed ANCO Local Agent extension v0.9.9: independent session-scoped site tab pins; no focus stealing; fail-closed on tab closure/restart; menu verification.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,27 +10,31 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "eaaff90d8781158588f136c1e1e11bda50abaddf"
+      "sha1": "bc6bd18a6e9eb441e3d635767e44cd264fc122bc"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "c3811bb6c59bcc034b9181d5e3b0442b0a7dd978"
+      "sha1": "67eff382e3e1774544a83e5c91d4bcf46807b9f5"
     },
     {
       "path": "extension/popup.html",
-      "sha1": "b76e7979d27d2d806f273edfe786e35b5ddcbffe"
+      "sha1": "10d3c7c2d27740efc3b76bdeccb77270ad3f8b50"
     },
     {
       "path": "extension/popup.js",
-      "sha1": "e386bfb7dc8c31eba7e2750816e296bd46f500c5"
+      "sha1": "73087537c93a01640e673221c93b90cdce140f34"
     },
     {
       "path": "package.json",
-      "sha1": "4507653030787c4d52326b4f71f94fbe79019075"
+      "sha1": "ead2e6ce4b38c395d14a98a631efb9b7f2b59f0b"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
       "sha1": "692b340a00d86c716481a30f580f49eb47920d73"
+    },
+    {
+      "path": "scripts/Ensure-Local-BrowserHost.ps1",
+      "sha1": "3692041e15fc706533b8429ca8c9a863be25ce3d"
     },
     {
       "path": "scripts/Excel-Bridge.ps1",
@@ -49,16 +53,20 @@
       "sha1": "9a082a599db251ec1cfb3ddc89a6840863989c25"
     },
     {
+      "path": "scripts/Local-Agent.example.json",
+      "sha1": "b7255f9400d8aa1d1c4101a5f63cae45a786aec7"
+    },
+    {
       "path": "scripts/Manage-BlockedApp.ps1",
       "sha1": "2cd224601b65495ee03e48143584ea1a2724fc48"
     },
     {
       "path": "scripts/Open-ChromeExtensionsTab.ps1",
-      "sha1": "adf227afcd18fcef08e27433462833237cf05017"
+      "sha1": "928177d49a12a8b5315fb574ce85e175b9de554a"
     },
     {
       "path": "scripts/Reload-ChromeExtension.ps1",
-      "sha1": "8c13b8e157ee9afb5888fef9bd5c82e640fccff5"
+      "sha1": "7e343bdda61465768dce01e4bc08cfc1fb471bb6"
     },
     {
       "path": "scripts/Resume-Agent.ps1",
@@ -73,8 +81,20 @@
       "sha1": "34c7fdfdff816f1370a06b3a1772163866067e9d"
     },
     {
+      "path": "scripts/Start-Local-Agent.cmd",
+      "sha1": "85cac182e66463e9005490715fa08fca79dce2c4"
+    },
+    {
+      "path": "scripts/Start-Persistent-Agent.ps1",
+      "sha1": "d30a28c2167fe42a986e547ffe1cc0928b6a1faf"
+    },
+    {
       "path": "scripts/Stop-Agent.ps1",
       "sha1": "b64f350d56ce7199501a9fd38a573ed1472e1457"
+    },
+    {
+      "path": "scripts/Sync-Loaded-ChromeExtension.ps1",
+      "sha1": "0d85f39d4bcf73a018a588ac4d1662684cb2d02b"
     },
     {
       "path": "scripts/Test-ActionsToken.ps1",
@@ -90,11 +110,11 @@
     },
     {
       "path": "src/active-tab-relay.mjs",
-      "sha1": "d9c9e295b16ef1ad42c901ef6a7f9d7c8ce406e5"
+      "sha1": "b8c7d073d67be50d2c589e9fa64268326a3ce2b1"
     },
     {
       "path": "src/agent.mjs",
-      "sha1": "44a92de638b71449f644c42f20b040e8f239dd4b"
+      "sha1": "362a9f7a4ac88c07b91316de346e4bbc47324ea1"
     },
     {
       "path": "src/anco1-transfer.mjs",
@@ -102,7 +122,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "2fd879fef58c087a83a3be02cdb467bb1a262885"
+      "sha1": "75cfb8322b93610b4024564ab74f7ba70a3c4a0b"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -130,7 +150,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "5ca854237d2ef8c55fe3f2f46fa754d6e3649149"
+      "sha1": "7a99df7625296fb245d3920a1abb68a63576ff1c"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -142,11 +162,11 @@
     },
     {
       "path": "src/github.mjs",
-      "sha1": "713724d658afa11e30a0d9e374b7869a945d9583"
+      "sha1": "7646ecc7617f73ac13eba1f7795827bcc47a69ed"
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "91ae8bed90bba6607103d8f7b2791d6e453977ee"
+      "sha1": "f40c9be7aafad897cb1dc86bd2e3bec40c6cb0c2"
     },
     {
       "path": "src/public-tools.mjs",
@@ -174,7 +194,7 @@
     },
     {
       "path": "tests/active-tab.test.mjs",
-      "sha1": "2815449466bbc4129ef5925bbc1cbb1dac958724"
+      "sha1": "e1083b8f1225ae99fbc8820e4c3c22d0a05a2751"
     },
     {
       "path": "tests/anco1-transfer.test.mjs",
@@ -182,11 +202,11 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "11b786e5a831705366d5e1cc828717aece6c691e"
+      "sha1": "fe0fcaed12807830739d9b5e607896047684d1df"
     },
     {
       "path": "tests/browser-controls.test.mjs",
-      "sha1": "236645ce52b2c37521768146669c8a5aee9e61f3"
+      "sha1": "d97bf3ef29b749e9fe949fa08b37ba18e12081cb"
     },
     {
       "path": "tests/browser-inspect.test.mjs",
@@ -209,8 +229,16 @@
       "sha1": "b3ad3acddf6ee4157167e392cc819091351395dc"
     },
     {
+      "path": "tests/menu-open.test.mjs",
+      "sha1": "b385a6a15ef595f70880ff062ad14d7776940d58"
+    },
+    {
       "path": "tests/no-llm-api.test.mjs",
       "sha1": "24458244393291e3d962bf557c756c1399151e97"
+    },
+    {
+      "path": "tests/pinned-tab.test.mjs",
+      "sha1": "10424b3815d1f02490ca47d0aa69d2d9436a8014"
     },
     {
       "path": "tests/self-update.test.mjs",

@@ -1,14 +1,19 @@
 const ROOT = 'https://api.github.com';
 const API_VERSION = '2022-11-28';
-const MAX_PAGES = 20;
+const MAX_PAGES = 4;
+// One extra minute beyond protocol TTL absorbs small host/GitHub clock skew.
+const BOOTSTRAP_LOOKBACK_MS = 16 * 60 * 1000;
 
 export class GitHubChannel {
-  constructor({ repo, issueNumber, token, fetchImpl = globalThis.fetch }) {
+  constructor({ repo, issueNumber, token, fetchImpl = globalThis.fetch, now = () => Date.now() }) {
     if (!token) throw new Error('TOKEN_REQUIRED');
     this.base = ROOT + '/repos/' + repo;
     this.issueNumber = issueNumber;
     this.token = token;
     this.fetchImpl = fetchImpl;
+    // Commands cannot live more than 15 minutes. On restart, only the recent
+    // window can contain actionable work; old Issue history must never delay UI.
+    this.since = new Date(now() - BOOTSTRAP_LOOKBACK_MS).toISOString();
   }
 
   async request(method, path, payload) {
@@ -28,14 +33,19 @@ export class GitHubChannel {
   }
 
   async listComments() {
-    const comments = [];
+    const fresh = [];
+    const since = '&since=' + encodeURIComponent(this.since);
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const { data, link } = await this.request('GET', '/issues/' + this.issueNumber + '/comments?per_page=100&page=' + page);
+      const { data, link } = await this.request('GET', '/issues/' + this.issueNumber + '/comments?per_page=100&page=' + page + since);
       if (!Array.isArray(data)) throw new Error('GITHUB_RESPONSE_INVALID');
-      comments.push(...data);
-      if (!/rel="next"/.test(link)) return comments;
+      fresh.push(...data);
+      if (!/rel="next"/.test(link)) break;
+      if (page === MAX_PAGES) throw new Error('RECENT_COMMENT_WINDOW_LIMIT_REACHED');
     }
-    throw new Error('COMMENT_HISTORY_LIMIT_REACHED');
+    fresh.sort((a,b)=>(a.id??0)-(b.id??0));
+    const stamps = fresh.map(c => c.updated_at || c.created_at).filter(Boolean).sort();
+    if (stamps.length) this.since = stamps.at(-1);
+    return fresh;
   }
 
   async postComment(body) {

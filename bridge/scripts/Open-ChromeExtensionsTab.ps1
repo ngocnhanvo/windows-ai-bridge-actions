@@ -19,11 +19,12 @@ public static class WabChromeForeground {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int maxCount);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder text, int maxCount);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
 }
 '@
 
-    function ExistingBrowser {
-        $hwnd=[WabChromeForeground]::GetForegroundWindow()
+    function BrowserFromHandle([IntPtr]$hwnd) {
         if ($hwnd -eq [IntPtr]::Zero) { return $null }
         [uint32]$chromePid=0
         [void][WabChromeForeground]::GetWindowThreadProcessId($hwnd,[ref]$chromePid)
@@ -45,9 +46,43 @@ public static class WabChromeForeground {
         return [pscustomobject]@{hwnd=$hwnd;pid=$chromePid}
     }
 
+    function ExistingBrowser {
+        $hwnd=[WabChromeForeground]::GetForegroundWindow()
+        return BrowserFromHandle $hwnd
+    }
+
+    function UniqueBrowser {
+        $found=@{}
+        foreach ($chrome in @(Get-Process -Name chrome -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero })) {
+            $candidate=BrowserFromHandle $chrome.MainWindowHandle
+            if ($null -ne $candidate) {
+                $key=[string]$candidate.hwnd
+                $found[$key]=$candidate
+            }
+        }
+        $items=@($found.Values)
+        if ($items.Count -eq 1) { return $items[0] }
+        return $null
+    }
+
     $script:stage='verify_browser'
     $before=ExistingBrowser
-    if ($null -eq $before) { Reply 'unavailable' 'CHROME_BROWSER_WINDOW_NOT_VERIFIED'; exit 0 }
+    if ($null -eq $before) {
+        $candidate=UniqueBrowser
+        if ($null -eq $candidate) {
+            Reply 'unavailable' 'CHROME_BROWSER_WINDOW_NOT_VERIFIED'
+            exit 0
+        }
+        [void][WabChromeForeground]::ShowWindow($candidate.hwnd,9)
+        [void][WabChromeForeground]::SetForegroundWindow($candidate.hwnd)
+        Start-Sleep -Milliseconds 350
+        $before=ExistingBrowser
+        if ($null -eq $before -or $before.hwnd -ne $candidate.hwnd) {
+            Reply 'unavailable' 'CHROME_BROWSER_WINDOW_NOT_VERIFIED'
+            exit 0
+        }
+    }
 
     $script:stage='new_tab'
     [System.Windows.Forms.SendKeys]::SendWait('^t')

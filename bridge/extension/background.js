@@ -7,6 +7,10 @@ const sessionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), n=>n.to
 let token = null;
 let processing = false;
 let timer = null;
+let profileAlias = '';
+let profileInstanceId = '';
+let boundWindowId = null;
+let targetTags = [];
 const BAD_SCHEMES = ['chrome:', 'edge:', 'chrome-extension:', 'about:', 'file:', 'data:', 'javascript:'];
 const ASSISTANT_DOMAINS = new Set(['chatgpt.com','chat.openai.com']);
 
@@ -15,7 +19,11 @@ function headers(authorized = true) {
     'X-WAB-Client':'v1',
     'X-WAB-Browser':chromeOrEdge,
     'X-WAB-Session':sessionId,
-    'X-WAB-Features':'target-site-v1,controls-v1,anco1-transfer-v2',
+    'X-WAB-Profile':profileAlias,
+    'X-WAB-Profile-Instance':profileInstanceId,
+    'X-WAB-Window':Number.isInteger(boundWindowId)?'bound':'unbound',
+    'X-WAB-Targets':targetTags.join(','),
+    'X-WAB-Features':'target-site-v1,controls-v1,anco1-transfer-v2,profile-window-v1,target-tags-v1,profile-instance-v1',
     ...(authorized && token ? {'X-WAB-Token':token} : {})
   };
 }
@@ -66,16 +74,105 @@ function matchesTarget(urlText,targetSite){
   } catch {return false;}
 }
 
+function validProfileAlias(value){return typeof value==='string'&&/^[A-Za-z0-9._-]{1,40}$/.test(value);}
+function knownTargetTag(urlText){
+  try{
+    const u=new URL(urlText);
+    if(u.origin!=='http://localhost')return null;
+    const p=u.pathname.toLowerCase();
+    if(p.startsWith('/anco1/'))return 'anco1';
+    if(p.startsWith('/ancotrading/'))return 'ancotrading';
+  }catch{}
+  return null;
+}
+
+async function refreshBinding(){
+  const saved=await chrome.storage.local.get(['profileAlias','profileInstanceId','boundWindowId','pinnedTabId']);
+  profileAlias=validProfileAlias(saved.profileAlias)?saved.profileAlias:'';
+  profileInstanceId=typeof saved.profileInstanceId==='string'&&/^[a-f0-9]{32}$/.test(saved.profileInstanceId)
+    ? saved.profileInstanceId : '';
+  if(!profileInstanceId){
+    profileInstanceId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+    await chrome.storage.local.set({profileInstanceId});
+  }
+  boundWindowId=Number.isInteger(saved.boundWindowId)?saved.boundWindowId:null;
+  // Backward-compatible migration: an old explicit pinned tab is already a
+  // user-selected browser target. Reuse that intent instead of asking again.
+  if(!profileAlias && Number.isInteger(saved.pinnedTabId)){
+    try{
+      const pinned=await chrome.tabs.get(saved.pinnedTabId);
+      if(availableTab(pinned) && Number.isInteger(pinned.windowId)){
+        profileAlias='main';
+        boundWindowId=pinned.windowId;
+        await chrome.storage.local.set({profileAlias,boundWindowId});
+      }
+    }catch{}
+  }
+
+  // Zero-click bootstrap for the user's existing Chrome: if this Chrome
+  // profile has exactly one window containing a known local business app,
+  // bind only that window. Multiple matching windows are intentionally
+  // ambiguous and remain unbound until the popup is used.
+  const tabs=await chrome.tabs.query({});
+  const candidates=tabs.filter(t=>availableTab(t)&&knownTargetTag(t.url));
+  const windows=[...new Set(candidates.map(t=>t.windowId).filter(Number.isInteger))];
+  if(!profileAlias && windows.length===1){
+    profileAlias='main';
+    boundWindowId=windows[0];
+    await chrome.storage.local.set({profileAlias,boundWindowId});
+  }else if(profileAlias && !Number.isInteger(boundWindowId) && windows.length===1){
+    boundWindowId=windows[0];
+    await chrome.storage.local.set({boundWindowId});
+  }
+  // Explicit site pins can live in different Chrome windows. Advertise both
+  // pinned sites to the relay without allowing either tab to steal focus.
+  const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
+  const pinnedIds=new Set(Object.values(pinnedSiteTabs||{}).filter(Number.isInteger));
+  targetTags=[...new Set(candidates
+    .filter(t=>!Number.isInteger(boundWindowId)||t.windowId===boundWindowId||pinnedIds.has(t.id))
+    .map(t=>knownTargetTag(t.url)).filter(Boolean))].sort();
+}
+
 async function getTargetTab(targetSite=null) {
   if(targetSite){
+    // Explicitly pinned workspaces are session-scoped: after Chrome restarts,
+    // numeric tab IDs cannot be trusted and the user must re-pin the site.
+    // Never fall back to another tab of the same website.
+    const tag=knownTargetTag(targetSite);
+    if(tag){
+      const {strictPinnedSites}=await chrome.storage.local.get('strictPinnedSites');
+      if(strictPinnedSites?.[tag]===true){
+        const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
+        const tabId=pinnedSiteTabs?.[tag];
+        if(!Number.isInteger(tabId))return null;
+        try{
+          const pinned=await chrome.tabs.get(tabId);
+          return availableTab(pinned)&&matchesTarget(pinned.url,targetSite)?pinned:null;
+        }catch{return null;}
+      }
+    }
     // Strict task-specific selection: never substitute another open website.
+    // A bound window wins. If Chrome restarted and its numeric windowId changed,
+    // rebind only when this target occurs in exactly one window in this profile.
     const all=await chrome.tabs.query({});
     const found=all.filter(tab=>availableTab(tab)&&matchesTarget(tab.url,targetSite));
-    found.sort((a,b)=>(b.active?1:0)-(a.active?1:0)||(b.lastAccessed||0)-(a.lastAccessed||0));
-    return found[0]||null;
+    let scoped=Number.isInteger(boundWindowId)?found.filter(tab=>tab.windowId===boundWindowId):[];
+    if(scoped.length===0 && found.length){
+      const windows=[...new Set(found.map(tab=>tab.windowId).filter(Number.isInteger))];
+      if(windows.length===1){
+        boundWindowId=windows[0];
+        await chrome.storage.local.set({boundWindowId});
+        scoped=found.filter(tab=>tab.windowId===boundWindowId);
+      } else return null;
+    }
+    scoped.sort((a,b)=>(b.active?1:0)-(a.active?1:0)||(b.lastAccessed||0)-(a.lastAccessed||0));
+    return scoped[0]||null;
   }
-  // Optional one-time "pin" in the extension popup makes navigation predictable
-  // when the user switches to ChatGPT to issue a command.
+  // With any site explicitly locked, do not inspect the user's currently
+  // active unrelated tab on a generic browser.active request.
+  const {strictPinnedSites}=await chrome.storage.local.get('strictPinnedSites');
+  if(Object.values(strictPinnedSites||{}).some(Boolean))return null;
+  // Legacy fallback for installations that have not opted into tab locking.
   const saved=await chrome.storage.local.get(['pinnedTabId']);
   if(Number.isInteger(saved.pinnedTabId)) {
     try {
@@ -185,7 +282,7 @@ async function operateControls(task) {
            target.search || target.hash ||
            !/^\/anco1\/View\/Menu\/Content\/[A-Za-z0-9_/-]+\.aspx$/i.test(target.pathname))return null;
       }catch{return null;}
-      return {label:String(el.innerText||el.textContent||''),fingerprint:handler};
+      return {label:String(el.innerText||el.textContent||''),fingerprint:handler,role:'nested'};
     }
     if(!group&&!leaf)return null;
     const parsed=group
@@ -201,7 +298,7 @@ async function operateControls(task) {
     }
     const name=el.querySelector?.(group?':scope > span':'span.nhan_pre');
     if(!name)return null;
-    return {label:String(name.innerText||name.textContent||''),fingerprint:handler};
+    return {label:String(name.innerText||name.textContent||''),fingerprint:handler,role:group?'group':'leaf'};
   }
   function moduleUrl(el) {
     const anco=anco1Menu(el);
@@ -683,10 +780,66 @@ async function operateControls(task) {
       detailReason:detail?null:transferDetailReason};
   }
   const controls=collect();
-  const snapshot=JSON.stringify([safeUrl(),controls.map(x=>x.fingerprint)]);
-  const bytes=new TextEncoder().encode(snapshot);
-  const sha=await crypto.subtle.digest('SHA-256',bytes);
-  const pageToken=Array.from(new Uint8Array(sha).slice(0,12),b=>b.toString(16).padStart(2,'0')).join('');
+  async function controlToken(items){
+    const snapshot=JSON.stringify([safeUrl(),items.map(x=>x.fingerprint)]);
+    const bytes=new TextEncoder().encode(snapshot);
+    const sha=await crypto.subtle.digest('SHA-256',bytes);
+    return Array.from(new Uint8Array(sha).slice(0,12),b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  const pageToken=await controlToken(controls);
+  if(task.kind==='menu.open'){
+    const target=String(task.menuLabel||'').replace(/\s+/g,' ').trim();
+    if(!target||target.length>96)return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
+    let candidates=controls.filter(x=>x.kind==='module'&&
+      String(x.label||'').replace(/\s+/g,' ').trim()===target&&!!moduleUrl(x.el));
+    if(anco1Scope()&&candidates.length>1){
+      const weight={leaf:3,nested:2,group:1};
+      const ranked=candidates.map(x=>({x,w:weight[anco1Menu(x.el)?.role]||0}));
+      const top=Math.max(...ranked.map(x=>x.w));
+      candidates=ranked.filter(x=>x.w===top).map(x=>x.x);
+    }
+    if(candidates.length===0)return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
+    if(candidates.length!==1)return {status:'unavailable',code:'MENU_AMBIGUOUS',url:safeUrl()};
+    const chosen=candidates[0];
+    const beforeToken=pageToken;
+    chosen.el.click();
+    const deadline=Date.now()+5000;
+    let latest=controls,newToken=beforeToken,verified=false;
+    let changedAt=0,stableSince=0,lastToken=beforeToken,gridIds=[];
+    while(Date.now()<deadline){
+      await new Promise(resolve=>setTimeout(resolve,80));
+      if(location.origin!==desired.origin||!location.pathname.startsWith(desired.pathname))
+        return {status:'unavailable',code:'ACTIVE_TAB_CHANGED',url:safeUrl()};
+      latest=collect();
+      newToken=await controlToken(latest);
+      const now=Date.now();
+      const busy=Array.from(document.querySelectorAll('.nhan_loading,div[id^="load_"]')).some(visible);
+      gridIds=[...new Set(latest.filter(x=>x.kind==='gridinfo')
+        .map(x=>String(x.el?.id||'')).filter(x=>/^gridMD_[A-Za-z0-9_]{1,76}$/.test(x)))].slice(0,6);
+      if(newToken!==beforeToken){
+        if(!changedAt)changedAt=now;
+        if(!busy&&newToken===lastToken){
+          if(!stableSince)stableSince=now;
+        }else{
+          stableSince=0;
+        }
+        // Grid-backed modules finish as soon as at least one jqGrid is visible
+        // and the post-click snapshot has remained unchanged briefly.
+        if(gridIds.length>0&&!busy&&stableSince&&now-stableSince>=160){
+          verified=true;break;
+        }
+        // Some navigation targets legitimately have no jqGrid. Do not mistake
+        // the early menu DOM mutation for completion: require a longer stable
+        // window before accepting a gridless destination.
+        if(!busy&&stableSince&&now-changedAt>=2500&&now-stableSince>=320){
+          verified=true;break;
+        }
+      }
+      lastToken=newToken;
+    }
+    if(!verified)return {status:'unavailable',code:'MENU_VERIFY_TIMEOUT',url:safeUrl()};
+    return {status:'ok',code:'MENU_OPENED',url:safeUrl(),menuLabel:target,gridIds};
+  }
   if(task.kind==='controls')return {
     status:'ok',url:safeUrl(),pageToken,
     controls:controls.map(({id,kind,label})=>({id,kind,label}))
@@ -999,6 +1152,8 @@ async function readControlJob(job) {
     return {status:'unavailable',code:'SITE_BLOCKED',browser:chromeOrEdge};
   const before=new URL(tab.url);
   try{
+    // Execute directly in the chosen tabId. Never activate tabs or steal
+    // Chrome focus while the user is working in another tab or app.
     let gridLink=null;
     if(job.targetSite==='http://localhost/anco1/'&&['anco1.transfer.status','anco1.transfer.prepare','anco1.transfer.effect'].includes(job.kind)){
       const evidence=await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',func:readAnco1TransferGridLink});
@@ -1007,7 +1162,7 @@ async function readControlJob(job) {
     const result=await chrome.scripting.executeScript({
       target:{tabId:tab.id},world:'ISOLATED',func:operateControls,
       args:[{kind:job.kind,targetSite:job.targetSite,
-        controlId:job.controlId,pageToken:job.pageToken,value:job.value,
+        controlId:job.controlId,pageToken:job.pageToken,value:job.value,menuLabel:job.menuLabel,
         gridToken:job.gridToken,columns:job.columns,rowMode:job.rowMode,rowStart:job.rowStart,rowCount:job.rowCount,
         transferGuard:job.transferGuard,documentNumber:job.documentNumber,gridLink}]
     });
@@ -1060,6 +1215,127 @@ async function readSnapshot(job) {
   }
 }
 
+async function bindWindowJob(job) {
+  const alias=String(job.bindProfile||'');
+  if(!validProfileAlias(alias)||typeof job.targetSite!=='string'||!job.targetSite.endsWith('/'))
+    return {status:'unavailable',code:'BIND_FAILED',browser:chromeOrEdge};
+  try{
+    const all=await chrome.tabs.query({});
+    const found=all.filter(tab=>availableTab(tab)&&matchesTarget(tab.url,job.targetSite));
+    const windows=[...new Set(found.map(tab=>tab.windowId).filter(Number.isInteger))];
+    if(windows.length===0)return {status:'unavailable',code:'BIND_TARGET_NOT_FOUND',browser:chromeOrEdge};
+    if(windows.length!==1)return {status:'unavailable',code:'BIND_TARGET_AMBIGUOUS',browser:chromeOrEdge};
+    const windowId=windows[0];
+    const candidates=found.filter(tab=>tab.windowId===windowId)
+      .sort((a,b)=>(b.active?1:0)-(a.active?1:0)||(b.lastAccessed||0)-(a.lastAccessed||0));
+    if(!candidates[0])return {status:'unavailable',code:'BIND_TARGET_NOT_FOUND',browser:chromeOrEdge};
+    profileAlias=alias;
+    boundWindowId=windowId;
+    await chrome.storage.local.set({profileAlias,boundWindowId,pinnedTabId:candidates[0].id});
+    return {status:'ok',code:'WINDOW_BOUND',browser:chromeOrEdge,profile:alias,windowBound:true};
+  }catch{
+    return {status:'unavailable',code:'BIND_FAILED',browser:chromeOrEdge};
+  }
+}
+
+function submitAncoTradingAutofill() {
+  const path=location.pathname.toLowerCase();
+  const clean=()=>location.origin+location.pathname;
+  if(path==='/ancotrading/default-security.aspx')
+    return {status:'ok',code:'AUTHENTICATED',url:clean()};
+  if(path!=='/ancotrading/login.aspx')
+    return {status:'unavailable',code:'LOGIN_PAGE_CHANGED',url:clean()};
+  const user=document.getElementById('txtUserName');
+  const pass=document.getElementById('txtPassword');
+  const button=document.getElementById('btnLogin');
+  if(!(user instanceof HTMLInputElement) || !(pass instanceof HTMLInputElement) ||
+     !(button instanceof HTMLInputElement || button instanceof HTMLButtonElement) ||
+     pass.type!=='password' || user.form!==pass.form || pass.form!==button.form)
+    return {status:'unavailable',code:'LOGIN_PAGE_CHANGED',url:clean()};
+  // Privacy boundary: only test presence locally. Never return values, lengths,
+  // autocomplete metadata, password-manager state, or credentials.
+  if(user.value.length===0 || pass.value.length===0)
+    return {status:'unavailable',code:'LOGIN_AUTOFILL_MISSING',url:clean()};
+  button.click();
+  return {status:'ok',code:'LOGIN_SUBMITTED',url:clean()};
+}
+
+async function ancotradingAutofillLoginJob(job) {
+  if(job.targetSite!=='http://localhost/ancotrading/')
+    return {status:'unavailable',code:'LOGIN_PAGE_CHANGED',browser:chromeOrEdge};
+  let tab;
+  try{tab=await getTargetTab(job.targetSite);}
+  catch{return {status:'unavailable',code:'LOGIN_PAGE_CHANGED',browser:chromeOrEdge};}
+  if(!tab)return {status:'unavailable',code:'LOGIN_PAGE_CHANGED',browser:chromeOrEdge};
+  try{
+    const first=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},world:'ISOLATED',func:submitAncoTradingAutofill
+    });
+    const result=first?.[0]?.result;
+    if(!result)return {status:'unavailable',code:'LOGIN_FAILED',browser:chromeOrEdge};
+    if(result.code==='AUTHENTICATED')
+      return {status:'ok',code:'AUTHENTICATED',browser:chromeOrEdge};
+    if(result.code==='LOGIN_AUTOFILL_MISSING'||result.code==='LOGIN_PAGE_CHANGED')
+      return {status:'unavailable',code:result.code,browser:chromeOrEdge};
+    if(result.code!=='LOGIN_SUBMITTED')
+      return {status:'unavailable',code:'LOGIN_FAILED',browser:chromeOrEdge};
+    const deadline=Date.now()+10000;
+    while(Date.now()<deadline){
+      try{
+        const current=await chrome.tabs.get(tab.id);
+        if(!availableTab(current)||!matchesTarget(current.url,job.targetSite))
+          return {status:'unavailable',code:'LOGIN_PAGE_CHANGED',browser:chromeOrEdge};
+        const path=new URL(current.url).pathname.toLowerCase();
+        if(path==='/ancotrading/default-security.aspx'){
+          await refreshBinding();
+          return {status:'ok',code:'AUTHENTICATED',browser:chromeOrEdge};
+        }
+      }catch{return {status:'unavailable',code:'LOGIN_FAILED',browser:chromeOrEdge};}
+      await new Promise(resolve=>setTimeout(resolve,200));
+    }
+    return {status:'unavailable',code:'LOGIN_FAILED',browser:chromeOrEdge};
+  }catch{
+    return {status:'unavailable',code:'LOGIN_FAILED',browser:chromeOrEdge};
+  }
+}
+
+async function openTargetJob(job) {
+  const allowed=new Set(['http://localhost/anco1/','http://localhost/ancotrading/']);
+  if(!allowed.has(job.targetSite))
+    return {status:'unavailable',code:'OPEN_TARGET_BLOCKED',browser:chromeOrEdge};
+  if(!Number.isInteger(boundWindowId))
+    return {status:'unavailable',code:'WINDOW_NOT_BOUND',browser:chromeOrEdge};
+  try{
+    const tag=knownTargetTag(job.targetSite);
+    const {strictPinnedSites}=await chrome.storage.local.get('strictPinnedSites');
+    let tab;
+    if(tag && strictPinnedSites?.[tag]===true){
+      tab=await getTargetTab(job.targetSite);
+      if(!tab)return {status:'unavailable',code:'TARGET_TAB_NOT_FOUND',browser:chromeOrEdge};
+    }else{
+      const tabs=await chrome.tabs.query({windowId:boundWindowId});
+      tab=tabs.filter(t=>availableTab(t)&&matchesTarget(t.url,job.targetSite))
+        .sort((a,b)=>(b.active?1:0)-(a.active?1:0)||(b.lastAccessed||0))[0];
+      if(!tab)tab=await chrome.tabs.create({windowId:boundWindowId,url:job.targetSite,active:false});
+    }
+    const deadline=Date.now()+10000;
+    while(Date.now()<deadline){
+      try{
+        const current=await chrome.tabs.get(tab.id);
+        if(availableTab(current)&&matchesTarget(current.url,job.targetSite)){
+          await refreshBinding();
+          const u=new URL(current.url);
+          return {status:'ok',code:'TARGET_OPENED',browser:chromeOrEdge,path:u.pathname};
+        }
+      }catch{}
+      await new Promise(resolve=>setTimeout(resolve,200));
+    }
+    return {status:'unavailable',code:'OPEN_TARGET_FAILED',browser:chromeOrEdge};
+  }catch{
+    return {status:'unavailable',code:'OPEN_TARGET_FAILED',browser:chromeOrEdge};
+  }
+}
+
 async function poll() {
   if(processing)return;
   processing=true;
@@ -1072,12 +1348,24 @@ async function poll() {
     // no other extension, and no browser restart.
     if (/^\d+\.\d+\.\d+$/.test(extensionVersion??'')
         && extensionVersion!==chrome.runtime.getManifest().version) {
-      chrome.runtime.reload();
-      return;
+      const state=await chrome.storage.local.get(['autoReloadTargetVersion']);
+      if(state.autoReloadTargetVersion!==extensionVersion){
+        await chrome.storage.local.set({autoReloadTargetVersion:extensionVersion});
+        chrome.runtime.reload();
+        return;
+      }
+      // The source folder was not updated before the first reload. Never loop:
+      // keep polling so deployment/diagnostics can recover the extension.
     }
     if(job && /^[a-f0-9]{32}$/.test(job.id??'')) {
-      const data=job.kind && ['controls','click','fill','unit.read','grid.schema','grid.read','anco1.transfer.status','anco1.transfer.confirm','anco1.transfer.prepare','anco1.transfer.effect'].includes(job.kind)
-        ? await readControlJob(job) : await readSnapshot(job);
+      const data=job.kind==='bind'
+        ? await bindWindowJob(job)
+        : job.kind==='open'
+          ? await openTargetJob(job)
+          : job.kind==='ancotrading.login.autofill'
+            ? await ancotradingAutofillLoginJob(job)
+            : job.kind && ['controls','menu.open','click','fill','unit.read','grid.schema','grid.read','anco1.transfer.status','anco1.transfer.confirm','anco1.transfer.prepare','anco1.transfer.effect'].includes(job.kind)
+              ? await readControlJob(job) : await readSnapshot(job);
       await api('/v1/result',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({id:job.id,data})
@@ -1092,8 +1380,8 @@ async function poll() {
 
 function startPolling(){
   if(timer)clearInterval(timer);
-  poll().catch(()=>{});
-  timer=setInterval(()=>{poll().catch(()=>{});},3000);
+  refreshBinding().then(()=>poll()).catch(()=>{});
+  timer=setInterval(()=>{poll().catch(()=>{});},750);
 }
 
 chrome.alarms.create('bridge-poll',{periodInMinutes:0.5});
@@ -1107,19 +1395,97 @@ chrome.tabs.onActivated.addListener(async ({tabId})=>{
     const tab=await chrome.tabs.get(tabId);
     if(availableTab(tab)&&!assistantTab(tab))
       await chrome.storage.session.set({lastWorkTabId:tabId});
+    await refreshBinding();
   }catch{}
+});
+chrome.tabs.onUpdated.addListener((_tabId,changeInfo)=>{
+  if(changeInfo.url)refreshBinding().catch(()=>{});
+});
+chrome.tabs.onRemoved.addListener(removedId=>{
+  (async()=>{
+    const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
+    const pinned={...(pinnedSiteTabs||{})};
+    let changed=false;
+    for(const tag of ['anco1','ancotrading']){
+      if(pinned[tag]===removedId){delete pinned[tag];changed=true;}
+    }
+    if(changed)await chrome.storage.session.set({pinnedSiteTabs:pinned});
+    await refreshBinding();
+  })().catch(()=>{});
 });
 chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
   if(message?.kind==='bridge.status'){
-    chrome.storage.local.get('pinnedTabId').then(state=>{
-      sendResponse({browser:chromeOrEdge,connected:!!token,pinnedTabId:state.pinnedTabId??null});
-    });
+    Promise.all([
+      chrome.storage.local.get(['pinnedTabId','profileAlias','boundWindowId','strictPinnedSites']),
+      chrome.storage.session.get('pinnedSiteTabs'),
+      chrome.tabs.query({active:true,currentWindow:true})
+    ]).then(([state,session,tabs])=>{
+      const current=tabs[0];
+      sendResponse({browser:chromeOrEdge,connected:!!token,pinnedTabId:state.pinnedTabId??null,
+        profileAlias:state.profileAlias??'',boundWindowId:Number.isInteger(state.boundWindowId)?state.boundWindowId:null,
+        activeSite:availableTab(current)?knownTargetTag(current.url):null,
+        pinnedSites:session.pinnedSiteTabs||{},requiredSites:state.strictPinnedSites||{}});
+    }).catch(()=>sendResponse({browser:chromeOrEdge,connected:!!token,code:'STATUS_FAILED'}));
+    return true;
+  }
+  if(message?.kind==='bridge.pinSite'){
+    chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
+      const tab=tabs[0];
+      const tag=availableTab(tab)?knownTargetTag(tab.url):null;
+      if(!tag||!Number.isInteger(tab.windowId))
+        return sendResponse({ok:false,code:'SITE_NOT_SUPPORTED'});
+      const [session,state]=await Promise.all([
+        chrome.storage.session.get('pinnedSiteTabs'),
+        chrome.storage.local.get(['strictPinnedSites','profileAlias'])
+      ]);
+      await chrome.storage.session.set({pinnedSiteTabs:{...(session.pinnedSiteTabs||{}),[tag]:tab.id}});
+      profileAlias=validProfileAlias(state.profileAlias)?state.profileAlias:'main';
+      boundWindowId=tab.windowId;
+      await chrome.storage.local.set({strictPinnedSites:{...(state.strictPinnedSites||{}),[tag]:true},
+        profileAlias,boundWindowId});
+      await refreshBinding();
+      token=null;
+      sendResponse({ok:true,site:tag,tabId:tab.id});
+    }).catch(()=>sendResponse({ok:false,code:'PIN_FAILED'}));
+    return true;
+  }
+  if(message?.kind==='bridge.unpinSite'){
+    chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
+      const tag=availableTab(tabs[0])?knownTargetTag(tabs[0].url):null;
+      if(!tag)return sendResponse({ok:false,code:'SITE_NOT_SUPPORTED'});
+      const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
+      const pinned={...(pinnedSiteTabs||{})};
+      delete pinned[tag];
+      // Retain strictPinnedSites: an unpinned site must never silently revert
+      // to guessing from active or last-accessed tabs.
+      await chrome.storage.session.set({pinnedSiteTabs:pinned});
+      sendResponse({ok:true,site:tag});
+    }).catch(()=>sendResponse({ok:false,code:'UNPIN_FAILED'}));
+    return true;
+  }
+  if(message?.kind==='bridge.bindWindow'){
+    const alias=String(message.profileAlias||'').trim();
+    if(!validProfileAlias(alias)){sendResponse({ok:false,code:'BAD_PROFILE_ALIAS'});return false;}
+    chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
+      const tab=tabs[0];
+      if(!availableTab(tab)||!Number.isInteger(tab.windowId))return sendResponse({ok:false,code:'TAB_NOT_HTTP'});
+      profileAlias=alias;boundWindowId=tab.windowId;
+      await chrome.storage.local.set({profileAlias,boundWindowId,pinnedTabId:tab.id});
+      token=null;
+      sendResponse({ok:true,profileAlias,boundWindowId,url:new URL(tab.url).origin+new URL(tab.url).pathname});
+    }).catch(()=>sendResponse({ok:false,code:'BIND_FAILED'}));
+    return true;
+  }
+  if(message?.kind==='bridge.unbindWindow'){
+    boundWindowId=null;
+    chrome.storage.local.remove(['boundWindowId','pinnedTabId']).then(()=>sendResponse({ok:true,profileAlias}));
     return true;
   }
   if(message?.kind==='bridge.pin'){
     chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
       if(!availableTab(tabs[0]))return sendResponse({ok:false});
-      await chrome.storage.local.set({pinnedTabId:tabs[0].id});
+      await chrome.storage.local.set({pinnedTabId:tabs[0].id,boundWindowId:tabs[0].windowId});
+      boundWindowId=tabs[0].windowId;
       sendResponse({ok:true});
     }).catch(()=>sendResponse({ok:false}));
     return true;

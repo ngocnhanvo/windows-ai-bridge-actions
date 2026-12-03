@@ -1,19 +1,51 @@
 const status=document.getElementById('status');
-function request(kind){return chrome.runtime.sendMessage({kind});}
+const profile=document.getElementById('profile');
+function request(kind,extra={}){return chrome.runtime.sendMessage({kind,...extra});}
+function validAlias(value){return /^[A-Za-z0-9._-]{1,40}$/.test(value);}
 async function render(){
   try{
     const info=await request('bridge.status');
-    status.textContent=(info.connected?'Agent: đã kết nối':'Agent: chưa kết nối')+
-      (Number.isInteger(info.pinnedTabId)?' · đã ghim tab':' · tự chọn tab');
-  }catch{status.textContent='Chưa kết nối tới Agent';}
+    if(info.profileAlias)profile.value=info.profileAlias;
+    const parts=[info.connected?'Agent: đã kết nối':'Agent: chưa kết nối'];
+    parts.push('Profile: '+(info.profileAlias||'chưa đặt'));
+    parts.push('Window: '+(Number.isInteger(info.boundWindowId)?info.boundWindowId:'chưa gán'));
+    status.textContent=parts.join('\n');
+    const tags={anco1:'Anco1',ancotrading:'AncoTrading'};
+    const current=info.activeSite;
+    document.getElementById('currentTab').textContent=current
+      ?'Tab hiện tại: '+tags[current]+' — có thể ghim cho Agent'
+      :'Tab hiện tại không phải Anco1/AncoTrading trên localhost.';
+    document.getElementById('pinSite').disabled=!current;
+    document.getElementById('unpinSite').disabled=!current;
+    document.getElementById('pinnedSites').textContent=Object.entries(tags)
+      .map(([tag,label])=>label+': '+(Number.isInteger(info.pinnedSites?.[tag])
+        ?'đã ghim tab #'+info.pinnedSites[tag]
+        :info.requiredSites?.[tag]?'cần ghim lại (Agent tạm dừng)':'chưa ghim'))
+      .join(' | ');
+  }catch{status.textContent='Chưa kết nối tới Local Agent';}
 }
-document.getElementById('pin').addEventListener('click',async()=>{
-  const result=await request('bridge.pin');
-  status.textContent=result?.ok?'Đã ghim tab này.':'Không thể ghim tab này.';
+document.getElementById('bind').addEventListener('click',async()=>{
+  const alias=profile.value.trim();
+  if(!validAlias(alias)){status.textContent='Alias chỉ gồm chữ, số, dấu . _ - (1–40 ký tự).';return;}
+  const result=await request('bridge.bindWindow',{profileAlias:alias});
+  status.textContent=result?.ok
+    ?'Đã gán profile '+result.profileAlias+' vào window '+result.boundWindowId+'.'
+    :'Không thể gán cửa sổ hiện tại: '+(result?.code||'UNKNOWN');
   await render();
 });
-document.getElementById('unpin').addEventListener('click',async()=>{
-  await request('bridge.unpin');
+document.getElementById('unbind').addEventListener('click',async()=>{
+  await request('bridge.unbindWindow');
   await render();
 });
 render();
+
+document.getElementById('pinSite').addEventListener('click',async()=>{
+  const result=await request('bridge.pinSite');
+  if(!result?.ok)status.textContent='Không thể ghim tab: '+(result?.code||'UNKNOWN');
+  await render();
+});
+document.getElementById('unpinSite').addEventListener('click',async()=>{
+  const result=await request('bridge.unpinSite');
+  if(!result?.ok)status.textContent='Không thể bỏ ghim: '+(result?.code||'UNKNOWN');
+  await render();
+});

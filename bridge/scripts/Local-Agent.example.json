@@ -1,0 +1,21 @@
+{
+  "browser": {
+    "mode": "existing",
+    "transport": "extension",
+    "activeTarget": "anco1"
+  },
+  "targets": {
+    "anco1": {
+      "profile": "main",
+      "allowedUrls": [
+        "http://localhost/anco1/"
+      ]
+    },
+    "ancotrading": {
+      "profile": "main",
+      "allowedUrls": [
+        "http://localhost/ancotrading/"
+      ]
+    }
+  }
+}

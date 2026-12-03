@@ -94,11 +94,12 @@ test('GitHub channel uses fixed API endpoints and never sends payloads to arbitr
     requests.push({url, options});
     return {ok:true, headers:{get:()=>''}, json:async()=> url.includes('/comments?') ? [] : {id:345}};
   };
-  const gh = new GitHubChannel({repo:'ngocnhanvo/windows-ai-bridge',issueNumber:1,token:'secret',fetchImpl});
+  const now=Date.parse('2026-12-03T08:00:00.000Z');
+  const gh = new GitHubChannel({repo:'ngocnhanvo/windows-ai-bridge',issueNumber:1,token:'secret',fetchImpl,now:()=>now});
   assert.deepEqual(await gh.listComments(), []);
   assert.equal(await gh.postComment('test'),345);
   assert.equal(requests.length, 2);
-  assert.equal(requests[0].url, 'https://api.github.com/repos/ngocnhanvo/windows-ai-bridge/issues/1/comments?per_page=100&page=1');
+  assert.equal(requests[0].url, 'https://api.github.com/repos/ngocnhanvo/windows-ai-bridge/issues/1/comments?per_page=100&page=1&since='+encodeURIComponent('2026-12-03T07:44:00.000Z'));
   assert.equal(requests[1].options.method, 'POST');
   assert.equal(requests[1].options.redirect, 'error');
 });
@@ -153,8 +154,11 @@ test('GitHub Actions channel resolves immutable head and uses PAT only for resul
 });
 
 
-test('runtime command polling is capped at five seconds in agent',async()=>{
+test('runtime issue command polling is capped at two seconds in agent',async()=>{
   const {readFile}=await import('node:fs/promises');
   const source=await readFile(new URL('../src/agent.mjs',import.meta.url),'utf8');
-  assert.ok(source.includes('Math.min(config.pollIntervalMs, 5000)'));
+  assert.ok(source.includes('Math.min(config.pollIntervalMs, 2000)'));
+  assert.ok(source.includes("new GitHubChannel({repo:config.repo,issueNumber:config.issueNumber,token})"));
+  assert.ok(source.includes('processOnce({ channel, config, directory, activeTabRelay'));
+  assert.ok(!source.includes('new GitHubActionsChannel'));
 });

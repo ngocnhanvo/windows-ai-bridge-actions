@@ -1,7 +1,7 @@
 import { loadConfig } from './config.mjs';
-import { GitHubActionsChannel } from './github-actions.mjs';
+import { GitHubChannel } from './github.mjs';
 import { acquireLock, dataDir, isStopped } from './state.mjs';
-import { processActionsOnce } from './engine.mjs';
+import { processOnce } from './engine.mjs';
 import { reportUpdateStatus } from './update-status.mjs';
 import { startActiveTabRelay } from './active-tab-relay.mjs';
 
@@ -10,29 +10,28 @@ const token = process.env.WAB_GITHUB_TOKEN;
 if (!token) throw new Error('Missing WAB_GITHUB_TOKEN; use scripts/Start-Agent.ps1');
 const directory = dataDir();
 const unlock = await acquireLock(directory);
-const channel = new GitHubActionsChannel({repo:config.commandRepo,token});
+const channel = new GitHubChannel({repo:config.repo,issueNumber:config.issueNumber,token});
 const activeTabRelay = await startActiveTabRelay(config);
 if (config.browserBridge?.enabled && !activeTabRelay) console.warn('[bridge] Local Chrome bridge unavailable: address or port already in use');
 const once = process.argv.includes('--once');
-// Runtime command transport is interactive: cap the command-channel poll at 5s.
-// Existing local configs may still contain the historical 20s interval.
-const commandPollIntervalMs = Math.min(config.pollIntervalMs, 5000);
+// Interactive control uses the Issue mailbox directly. Existing local configs can
+// keep their historical 20s value; cap the effective command latency at 2s.
+const commandPollIntervalMs = Math.min(config.pollIntervalMs, 2000);
 let closing = false;
 let pendingUpdate = false;
 process.on('SIGINT', () => { closing = true; });
 process.on('SIGTERM', () => { closing = true; });
 
 try {
-  console.log('[bridge] Started; command channel GitHub Actions repo ' + config.commandRepo + '; poll ' + commandPollIntervalMs + 'ms');
+  console.log('[bridge] Started; command channel GitHub Issue #' + config.issueNumber + ' in ' + config.repo + '; poll ' + commandPollIntervalMs + 'ms');
   do {
     if (closing || await isStopped(directory)) break;
     try {
-      // Retry after temporary GitHub failures without requiring a restart.
       try { await reportUpdateStatus(channel, directory); }
       catch { console.warn('[bridge] Update report pending; retrying next poll'); }
-      const result = await processActionsOnce({ channel, config, directory, activeTabRelay,
+      const result = await processOnce({ channel, config, directory, activeTabRelay,
         logger: message => console.warn('[bridge] ' + message) });
-      if (result.handled > 0) console.log('[bridge] Completed ' + result.handled + ' Actions command(s)');
+      if (result.handled > 0) console.log('[bridge] Completed ' + result.handled + ' Issue command(s)');
       if (result.stopped) break;
       if (result.updateRequested) { pendingUpdate = true; break; }
     } catch (error) {
