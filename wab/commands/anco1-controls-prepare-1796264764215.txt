@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-controls-prepare-1796264764215","action":"browser.controls","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:31:04.215Z","site":"http://localhost/anco1/"}
+```
