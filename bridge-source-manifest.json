@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "be801aea5444be4318348b17cd39d367fa6c7fe0",
-  "note": "Project-agnostic site-context routing to explicitly pinned tabs, including migration of explicit legacy pinnedTabId/named-site pins; generic safe navigation/jqGrid; business-specific side effects remain guarded",
+  "originCommit": "053871e15d71f2975ffe442228419f41c364d3b6",
+  "note": "Project-agnostic site-context routing; legacy menu leaf URLs validated against the current project site instead of hard-coded Anco1",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,7 +10,7 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "aa31b25d993e24b71a4a1b842ee373c363d5e003"
+      "sha1": "f079e580d23b8e358fbe13b1f95eea272dff1ec7"
     },
     {
       "path": "extension/manifest.json",
