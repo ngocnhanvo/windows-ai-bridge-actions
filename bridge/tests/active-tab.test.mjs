@@ -248,7 +248,7 @@ test('single connected unbound extension can persist one explicit profile/window
 });
 
 
-test('bind selects only the connected Chrome client advertising the requested target tag',async()=>{
+test('generic bind does not route by hard-coded project target tags',async()=>{
   const relay=new ActiveTabRelay(config,{port:0});
   await relay.start();
   try{
@@ -257,34 +257,18 @@ test('bind selects only the connected Chrome client advertising the requested ta
     const base={'Origin':EXTENSION_ORIGIN,'X-WAB-Client':'v1','X-WAB-Token':token,
       'X-WAB-Browser':'chrome','X-WAB-Features':'target-site-v1,controls-v1,target-tags-v1',
       'X-WAB-Profile':'','X-WAB-Window':'unbound'};
-    const anco={...base,'X-WAB-Session':'1'.repeat(32),'X-WAB-Targets':'anco1'};
-    const trading={...base,'X-WAB-Session':'2'.repeat(32),'X-WAB-Targets':'ancotrading'};
-    let res=await fetchLocal(relay.port,'/v1/poll',anco);
+    const first={...base,'X-WAB-Session':'1'.repeat(32),'X-WAB-Targets':'legacy-one'};
+    const second={...base,'X-WAB-Session':'2'.repeat(32),'X-WAB-Targets':'legacy-two'};
+    let res=await fetchLocal(relay.port,'/v1/poll',first);
     assert.equal((await res.json()).job,null);
-    res=await fetchLocal(relay.port,'/v1/poll',trading);
+    res=await fetchLocal(relay.port,'/v1/poll',second);
     assert.equal((await res.json()).job,null);
     assert.equal(relay.getStatus().result.clients.length,2);
 
-    const future=relay.requestBind('main','http://localhost/anco1/');
-
-    res=await fetchLocal(relay.port,'/v1/poll',trading);
-    assert.equal((await res.json()).job,null,'ancotrading client must not receive an Anco1 bind');
-
-    res=await fetchLocal(relay.port,'/v1/poll',anco);
-    const {job}=await res.json();
-    assert.equal(job.kind,'bind');
-    assert.equal(job.bindProfile,'main');
-    assert.equal(job.targetSite,'http://localhost/anco1/');
-
-    const ancoBound={...anco,'X-WAB-Profile':'main','X-WAB-Window':'bound'};
-    res=await fetchLocal(relay.port,'/v1/result',ancoBound,{
-      method:'POST',headers:{...ancoBound,'Content-Type':'application/json'},
-      body:JSON.stringify({id:job.id,data:{
-        browser:'chrome',status:'ok',code:'WINDOW_BOUND',profile:'main',windowBound:true
-      }})
-    });
-    assert.equal(res.status,200);
-    assert.deepEqual(await future,{status:'ok',result:{code:'WINDOW_BOUND',profile:'main',windowBound:true}});
+    const result=await relay.requestBind('main','http://localhost/new-project/');
+    assert.equal(result.status,'denied');
+    assert.equal(result.result.code,'BROWSER_BIND_AMBIGUOUS');
+    assert.equal(result.result.clientCount,2);
   }finally{await relay.close();}
 });
 
