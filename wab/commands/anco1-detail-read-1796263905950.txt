@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-detail-read-1796263905950","action":"browser.grid.read","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:16:45.950Z","site":"http://localhost/anco1/","controlId":"c43","pageToken":"b1a421e02dde05da032bd9f9","gridToken":"62670de086c0e5ce44934c74","columns":["soluong_muonchuyen","soluong_dichchuyen"],"rowMode":"range","rowStart":1,"rowCount":10}
+```
