@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"wab-actions-ping-1796258483371","action":"ping","sessionId":"wab-actions-smoke","expiresAt":"2026-12-03T00:46:23.371Z"}
+```
