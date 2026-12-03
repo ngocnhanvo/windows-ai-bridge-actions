@@ -1,9 +1,9 @@
 {
   "name": "windows-ai-bridge",
-  "version": "0.8.13",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
-  "description": "Windows AI Bridge 0.7.3: generic scoped Anco1 jqGrid reader",
+  "description": "Windows AI Bridge: project-agnostic controls for explicitly pinned browser tabs selected by site context",
   "engines": {
     "node": ">=22"
   },
