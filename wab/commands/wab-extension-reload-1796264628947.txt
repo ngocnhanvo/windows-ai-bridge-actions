@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"wab-extension-reload-1796264628947","action":"browser.extension.reload","sessionId":"wab-actions-live","expiresAt":"2026-12-03T02:28:48.947Z"}
+```
