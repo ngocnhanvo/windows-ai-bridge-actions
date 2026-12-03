@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "4db4866481036692335a53b0a57fdb10da673817",
-  "note": "Reviewed Bridge v0.8.5: transfer detail guard ignores jqGrid records-count drift when page is 1/1, keeps exact master/detail linkage, and reports bounded diagnostic reason.",
+  "originCommit": "5fb524a9e00bcd7c9dc4ca222c8a71e18e02ae02",
+  "note": "Reviewed Bridge v0.8.6: jqGrid _search flag no longer blocks transfer when the visible filter toolbar is empty; DOM filter checks remain enforced.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "c959566009c70c296be071b8ffd85f6654bb5fa8"
+      "sha1": "eaaff90d8781158588f136c1e1e11bda50abaddf"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "959257f3c3b823be93637f8cbe057a20db298af5"
+      "sha1": "c3811bb6c59bcc034b9181d5e3b0442b0a7dd978"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "f102992a466ecedf8de3ed91783c8dfc7f8a103e"
+      "sha1": "8e29bbafc2ed53a2d9b8490490a8a8b325684b01"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",

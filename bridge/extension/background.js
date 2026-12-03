@@ -980,8 +980,6 @@ function readAnco1TransferGridLink(){
   if(!mp||!dp)return {ok:false,reason:'GRID_PARAM'};
   if(typeof mp.selrow!=='string'||mp.selrow!==String(dp.postData?.id??''))
     return {ok:false,reason:'PARENT'};
-  if(dp.postData?._search===true||dp.postData?._search==='true')
-    return {ok:false,reason:'SEARCH'};
   const rows=Array.from(detail.querySelectorAll('tr.jqgrow'));
   if(rows.length<1||rows.length>1000||Number(dp.page)!==1||Number(dp.lastpage)!==1)
     return {ok:false,reason:'PAGING'};
