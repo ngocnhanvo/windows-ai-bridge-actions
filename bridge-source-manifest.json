@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "0904d3e0b075c66b7f5877e6bcbfceb4e7c875cb",
-  "note": "Reviewed AHL menu navigation, safe sole-tab pin recovery, and legacy submenu reveal; AHL remains read-only except navigation",
+  "originCommit": "d59924ade7f809ec74051982cb8a33246c261ff2",
+  "note": "Reviewed AHL menu navigation, safe sole-tab pin recovery, and exact legacy submenu state; AHL remains read-only except navigation",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "f31f1fab7e1a3a9528cb7331fb267cb567e88d87"
+      "sha1": "ff04c23f6cb5de59cbfa1ed33ff96c4e4052ab33"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "a4a196e8fbdc8bbc2a04f90e385f5188c9e11f01"
+      "sha1": "daad812b6e75837a0ed0a39a58ee7c20c93a1952"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "dca6453af52d968eca6ba6d2861e1205954591d8"
+      "sha1": "5f612904e646aad9d513b9e61c40aa6e11d36037"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
