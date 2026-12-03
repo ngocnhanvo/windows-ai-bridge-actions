@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "51014c6c8172bbc6e89ad72dc0fe6ac00a766dcc",
-  "note": "Project-agnostic site-context routing; AHL legacy menu groups follow loadMenucon DOM #tr_<menu> > td > table; leaf URLs scoped to current project site",
+  "originCommit": "0447378a43920006d3a0fb59593ff3e2438678bf",
+  "note": "Component-aware installer: reload Chrome extension only for extension changes; temporary chrome://extensions tab closes after verified reload; persistent task uses hidden PowerShell",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -14,7 +14,7 @@
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "3e15c52312402d518fd76d0788d2aee8de63c632"
+      "sha1": "3422070a6a487111bf1def1c57edac3ce157caba"
     },
     {
       "path": "extension/popup.html",
@@ -259,6 +259,10 @@
     {
       "path": "tests/windows-automation.test.mjs",
       "sha1": "fe385b222411c97bb4cf0c0cea48d38c9fd3d825"
+    },
+    {
+      "path": "scripts/Close-ChromeExtensionsTab.ps1",
+      "sha1": "44b823f8f5ebce1593712f314301dc86ed75fc79"
     }
   ]
 }
