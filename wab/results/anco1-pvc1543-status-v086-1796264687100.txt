@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-pvc1543-status-v086-1796264687100","sessionId":"anco1-actions","status":"ok","result":{"code":"TRANSFER_UI_STATUS","source":"local-ui","module":"transfer","state":"DANHAN","rowCount":47,"totalRequested":792,"totalActual":0,"detailReason":null}}
