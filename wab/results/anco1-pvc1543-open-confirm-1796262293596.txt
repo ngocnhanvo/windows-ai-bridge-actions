@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-pvc1543-open-confirm-1796262293596","sessionId":"anco1-actions","status":"ok","result":{"code":"CONTROL_CLICKED","browser":"chrome","origin":"http://localhost","path":"/anco1/MainPage.aspx","controlId":"c26","note":"Click invoked in the browser; any business-side effect must be separately verified"}}
