@@ -1,7 +1,9 @@
-# Windows AI Bridge Actions queue
+# Legacy Windows AI Bridge queue — retired
 
-ChatGPT writes one validated WAB command envelope to `wab/commands/<id>.txt`. That push creates a **Windows AI Bridge command** Actions run.
+The public `wab/commands` / `wab/results` runtime path is retired.
 
-The Windows AI Bridge running on the owner's PC polls this public queue over outbound HTTPS and writes only the sanitized result to `wab/results/<id>.txt`. The Actions run waits for that result and prints its status/code.
+Runtime commands now use the private `ngocnhanvo/windows-ai-bridge` repository with a Windows self-hosted GitHub Runner:
 
-Closing the local Bridge CMD means commands are not executed. Do not place passwords, tokens, cookies, customer records, or arbitrary shell commands in this directory.
+`ChatGPT -> private GitHub push -> LOCAL-RUNNER -> D:\HeThongs\local-agent\command.mjs -> Chrome CDP`
+
+This public repository remains only for reviewed source/CI history. Do not use it to control the local machine.
