@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "0447378a43920006d3a0fb59593ff3e2438678bf",
-  "note": "Component-aware installer: reload Chrome extension only for extension changes; temporary chrome://extensions tab closes after verified reload; persistent task uses hidden PowerShell",
+  "originCommit": "5b902327a0b07cbffa456970d47d39a13aa044cd",
+  "note": "Component-aware installer; extension-only changes do not restart Agent; temporary chrome://extensions tabs are re-verified and closed after reload",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -14,7 +14,7 @@
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "3422070a6a487111bf1def1c57edac3ce157caba"
+      "sha1": "b6c40c8d072cc1d57b41ff6a556749fbf1214a5d"
     },
     {
       "path": "extension/popup.html",
@@ -262,7 +262,7 @@
     },
     {
       "path": "scripts/Close-ChromeExtensionsTab.ps1",
-      "sha1": "44b823f8f5ebce1593712f314301dc86ed75fc79"
+      "sha1": "c5059ab5572947c6855c3262fc6a9276bdb4dec6"
     }
   ]
 }
