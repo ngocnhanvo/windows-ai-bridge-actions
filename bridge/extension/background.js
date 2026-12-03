@@ -944,9 +944,11 @@ async function operateControls(task) {
     const beforeToken=pageToken;
     const menuMeta=anco1Menu(chosen.el);
     if(desired.pathname.toLowerCase()==='/anhiepluc/' && menuMeta?.role==='group'){
-      const submenu=chosen.el.nextElementSibling;
+      const menuId=String(chosen.el.id||'').replace(/^div_/,'');
+      const tr=menuId?document.querySelector('#tr_'+CSS.escape(menuId)):null;
+      const submenu=tr?.querySelector?.(':scope > td > table')||chosen.el.nextElementSibling;
       if(!submenu?.matches?.('table'))return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
-      const opening=submenu.style.display==='none' || !visible(submenu);
+      const opening=!submenu.classList.contains('menu_btndanhan') || !visible(submenu);
       submenu.classList.toggle('menu_btndanhan',opening);
       if(opening){
         submenu.style.removeProperty('display');
