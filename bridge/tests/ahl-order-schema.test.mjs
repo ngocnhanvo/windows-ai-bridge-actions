@@ -19,17 +19,21 @@ const raw={status:'ok',browser:'chrome',url:'http://localhost/anhiepluc/MainPage
     {key:'giadoichieu',title:'Giá AHL',readable:true},
     {key:'gianhap',title:'Giá ANCO',readable:true}
   ],rowCount:23,selectedCount:1,selectedRows:[4]};
-test('AHL order grid schema command accepted but all AHL grid reads blocked',()=>{
-  assert.equal(parseCommand(formatCommand(envelope('browser.grid.schema'))).site,site);
-  assert.throws(()=>parseCommand(formatCommand(envelope('browser.grid.read',{
+
+test('generic grid schema and bounded reads are accepted on any valid project site',()=>{
+  const schema=envelope('browser.grid.schema');
+  assert.equal(parseCommand(formatCommand(schema)).site,site);
+  const read=envelope('browser.grid.read',{
     gridToken:'b'.repeat(24),columns:['gianhap'],rowMode:'range',rowStart:1,rowCount:1
-  }))),/BAD_TARGET_SITE/);
+  });
+  assert.deepEqual(parseCommand(formatCommand(read)),read);
+  const other={...schema,site:'https://example.com/project/'};
+  assert.deepEqual(parseCommand(formatCommand(other)),other);
+  assert.throws(()=>parseCommand(formatCommand({...schema,site:'https://example.com/project/?x=1'})),/BAD_SITE_PATTERN|BAD_TARGET_SITE/);
   assert.throws(()=>parseCommand(formatCommand(envelope('browser.unit.read'))),/BAD_TARGET_SITE/);
-  assert.throws(()=>parseCommand(formatCommand(envelope('browser.grid.schema',{
-    site:'http://localhost/ancotrading/'
-  }))),/BAD_TARGET_SITE/);
 });
-test('AHL only exposes metadata for two reviewed order grids and refuses rows',()=>{
+
+test('generic sanitizer accepts matching pinned-site grid metadata and keeps field protections',()=>{
   const cmd=envelope('browser.grid.schema');
   const ok=sanitizeBrowserControlResult(raw,config,cmd);
   assert.equal(ok.status,'ok');
@@ -38,16 +42,25 @@ test('AHL only exposes metadata for two reviewed order grids and refuses rows',(
   assert.equal(ok.result.columns[1].title,'Giá ANCO');
   assert.equal(ok.result.rows,undefined);
   const other=sanitizeBrowserControlResult({...raw,gridId:'gridMD_00_KhachHang'},config,cmd);
-  assert.equal(other.status,'error');
-  assert.equal(sanitizeBrowserControlResult({...raw,gridId:'gridMD_00_DSDHJQGS'},config,cmd).status,'ok');
+  assert.equal(other.status,'ok');
   assert.equal(sanitizeBrowserControlResult({...raw,url:'http://localhost/anco1/MainPage.aspx'},config,cmd).status,'denied');
-  assert.equal(sanitizeBrowserControlResult({...raw,code:'GRID_READ'},config,cmd).status,'error');
+
+  const readCmd=envelope('browser.grid.read',{
+    gridToken:'b'.repeat(24),columns:['gianhap'],rowMode:'range',rowStart:1,rowCount:1
+  });
+  const readRaw={...raw,code:'GRID_READ',columns:[{key:'gianhap',title:'Giá ANCO',readable:true}],
+    rows:[{position:1,values:[{state:'ok',value:'123.45'}]}]};
+  assert.equal(sanitizeBrowserControlResult(readRaw,config,readCmd).status,'ok');
+  const protectedRaw={...readRaw,columns:[{key:'email',title:'Email',readable:true}]};
+  const protectedCmd={...readCmd,columns:['email']};
+  assert.equal(sanitizeBrowserControlResult(protectedRaw,config,protectedCmd).status,'error');
 });
-test('extension restricts AHL metadata to order grids and no row extraction',async()=>{
+
+test('extension grid inspection is project-agnostic and still structure-bound',async()=>{
   const source=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
   const fragment=source.slice(source.indexOf("if(task.kind==='grid.schema'||task.kind==='grid.read')"),source.indexOf("if(task.kind==='unit.read')"));
-  assert.match(fragment,/task.kind==='grid.schema'/);
-  assert.match(fragment,/gridMD_01_DDSDHJQGS/);
-  assert.match(fragment,/location.pathname.toLowerCase\(\)==='\/anhiepluc\/mainpage.aspx'/);
-  assert.match(fragment,/\(!anco1Scope\(\)&&!ahlOrderSchema\)/);
+  assert.match(fragment,/project-agnostic/i);
+  assert.doesNotMatch(fragment,/ahlOrderSchema/);
+  assert.match(fragment,/table\.ui-jqgrid-btable/);
+  assert.match(fragment,/GRID_STRUCTURE/);
 });
