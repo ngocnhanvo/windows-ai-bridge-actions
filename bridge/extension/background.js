@@ -343,9 +343,7 @@ async function operateControls(task) {
   let desired;
   try {
     desired=new URL(site);
-    const localApp=origin==='http://localhost' &&
-      ['/anco1/','/ancotrading/','/anhiepluc/'].includes(desired.pathname.toLowerCase());
-    const pathMatches=localApp
+    const pathMatches=desired.hostname.toLowerCase()==='localhost'
       ? location.pathname.toLowerCase().startsWith(desired.pathname.toLowerCase())
       : location.pathname.startsWith(desired.pathname);
     if(!['http:','https:'].includes(desired.protocol) ||
@@ -393,6 +391,21 @@ async function operateControls(task) {
     const name=el.querySelector?.(group?':scope > span':'span.nhan_pre');
     if(!name)return null;
     return {label:String(name.innerText||name.textContent||''),fingerprint:handler,role:group?'group':'leaf'};
+  }
+  function genericNavigation(el){
+    if(!el?.matches?.('a[href],button,[role="button"],[role="menuitem"]'))return false;
+    if(!el.closest?.('nav,[role="navigation"],[role="menu"],.navbar,.sidebar,.menu,.menu-container,.navigation'))return false;
+    if(el instanceof HTMLAnchorElement){
+      try{
+        const u=new URL(el.getAttribute('href'),document.baseURI);
+        return ['http:','https:'].includes(u.protocol)&&u.origin===desired.origin&&
+          (desired.hostname.toLowerCase()==='localhost'
+            ?u.pathname.toLowerCase().startsWith(desired.pathname.toLowerCase())
+            :u.pathname.startsWith(desired.pathname))&&!u.username&&!u.password&&!el.hasAttribute('download');
+      }catch{return false;}
+    }
+    if(el.closest('form')&&(el instanceof HTMLButtonElement&&el.type!=='button'))return false;
+    return true;
   }
   function moduleUrl(el) {
     const anco=anco1Menu(el);
@@ -674,7 +687,7 @@ async function operateControls(task) {
       if(!el.hasAttribute('href'))return null;
       return 'link';
     }
-    if(el instanceof HTMLButtonElement || el.getAttribute('role')==='button' ||
+    if(el instanceof HTMLButtonElement || ['button','menuitem'].includes(el.getAttribute('role')) ||
        (el instanceof HTMLInputElement && ['button','submit','reset'].includes(el.type)))
       return 'button';
     if(el instanceof HTMLTextAreaElement||el instanceof HTMLSelectElement)return 'field';
@@ -684,7 +697,7 @@ async function operateControls(task) {
     return null;
   }
   function collect() {
-    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"],.div-left-mouse span.img_btnmacdinh[onclick][title],.div-left-mouse img.img_btnmacdinh[onclick][title]'))
+    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],[role="menuitem"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"],.div-left-mouse span.img_btnmacdinh[onclick][title],.div-left-mouse img.img_btnmacdinh[onclick][title]'))
       .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
     // Reserve a few controls for live jqGrid structure and safe row selection,
     // while keeping the existing 2-stage ribbon and detail tabs accessible.
@@ -884,8 +897,9 @@ async function operateControls(task) {
   if(task.kind==='menu.open'){
     const target=String(task.menuLabel||'').replace(/\s+/g,' ').trim();
     if(!target||target.length>96)return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
-    let candidates=controls.filter(x=>x.kind==='module'&&
-      String(x.label||'').replace(/\s+/g,' ').trim()===target&&!!moduleUrl(x.el));
+    let candidates=controls.filter(x=>
+      String(x.label||'').replace(/\s+/g,' ').trim()===target&&
+      (x.kind==='module'?!!moduleUrl(x.el):genericNavigation(x.el)));
     // AHL's level-1 menu rows are pre-rendered inside display:none tables.
     // Exact label-only navigation may select one such reviewed loadContent()
     // row even while its parent group is collapsed; never accept arbitrary JS.
@@ -1031,14 +1045,10 @@ async function operateControls(task) {
 
   if(task.kind==='grid.schema'||task.kind==='grid.read'){
     const reject=code=>({status:'unavailable',code,url:beforeUrl});
-    const ahlOrderSchema=task.kind==='grid.schema' &&
-      origin==='http://localhost' &&
-      desired.pathname.toLowerCase()==='/anhiepluc/' &&
-      location.pathname.toLowerCase()==='/anhiepluc/mainpage.aspx' &&
-      ['gridMD_00_DSDHJQGS','gridMD_01_DDSDHJQGS'].includes(el?.id);
-    // AHL may read column names only, never row values or other AHL grids.
-    if((!anco1Scope()&&!ahlOrderSchema) || chosen.kind!=='gridinfo' ||
-       !/^gridMD_[A-Za-z0-9_]{1,76}$/.test(el.id||'') ||
+    // jqGrid inspection is project-agnostic on the exact user-pinned site.
+    // Field-level protection still applies before any row value can be returned.
+    if(chosen.kind!=='gridinfo' ||
+       !/^[A-Za-z_][A-Za-z0-9_.:-]{0,100}$/.test(el.id||'') ||
        el.id.endsWith('_frozen') || !el.matches('table.ui-jqgrid-btable'))return reject('ACTION_BLOCKED');
     const table=el, id=table.id, box=table.closest('.ui-jqgrid');
     if(box?.id!=='gbox_'+id || box.querySelector('#'+id)!==table)return reject('GRID_STRUCTURE');
