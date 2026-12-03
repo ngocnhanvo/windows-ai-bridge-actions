@@ -345,8 +345,10 @@ async function operateControls(task) {
   // Anco1's server-rendered sidebar is separate from AncoTrading's ribbon.
   // Recognize only the reviewed navigation handlers on the local test page.
   function anco1Menu(el) {
-    if(origin!=='http://localhost' || location.pathname.toLowerCase()!=='/anco1/mainpage.aspx' ||
-       desired.pathname.toLowerCase()!=='/anco1/')return null;
+    const appPath=desired.pathname.toLowerCase();
+    if(origin!=='http://localhost' ||
+       !['/anco1/','/anhiepluc/'].includes(appPath) ||
+       location.pathname.toLowerCase()!==appPath+'mainpage.aspx')return null;
     const handler=String(el.getAttribute('onclick')||'').trim();
     const group=el.matches?.('.menu_td_menuchinh div[id^="div_"][onclick]');
     const leaf=el.matches?.('.menu_td_menuchinh td[id^="td_"][onclick]');
@@ -870,7 +872,9 @@ async function operateControls(task) {
     if(!target||target.length>96)return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
     let candidates=controls.filter(x=>x.kind==='module'&&
       String(x.label||'').replace(/\s+/g,' ').trim()===target&&!!moduleUrl(x.el));
-    if(anco1Scope()&&candidates.length>1){
+    if((anco1Scope() || (origin==='http://localhost' &&
+       location.pathname.toLowerCase()==='/anhiepluc/mainpage.aspx' &&
+       desired.pathname.toLowerCase()==='/anhiepluc/'))&&candidates.length>1){
       const weight={leaf:3,nested:2,group:1};
       const ranked=candidates.map(x=>({x,w:weight[anco1Menu(x.el)?.role]||0}));
       const top=Math.max(...ranked.map(x=>x.w));
