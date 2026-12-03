@@ -894,7 +894,12 @@ async function operateControls(task) {
     if(candidates.length!==1)return {status:'unavailable',code:'MENU_AMBIGUOUS',url:safeUrl()};
     const chosen=candidates[0];
     const beforeToken=pageToken;
-    chosen.el.click();
+    const menuMeta=anco1Menu(chosen.el);
+    if(desired.pathname.toLowerCase()==='/anhiepluc/' && menuMeta?.role==='group'){
+      const submenu=chosen.el.nextElementSibling;
+      if(!submenu?.matches?.('table'))return {status:'unavailable',code:'MENU_TARGET_NOT_FOUND',url:safeUrl()};
+      submenu.style.display=submenu.style.display==='none'?'':'none';
+    }else chosen.el.click();
     const deadline=Date.now()+5000;
     let latest=controls,newToken=beforeToken,verified=false;
     let changedAt=0,stableSince=0,lastToken=beforeToken,gridIds=[];
