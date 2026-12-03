@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "053871e15d71f2975ffe442228419f41c364d3b6",
-  "note": "Project-agnostic site-context routing; legacy menu leaf URLs validated against the current project site instead of hard-coded Anco1",
+  "originCommit": "51014c6c8172bbc6e89ad72dc0fe6ac00a766dcc",
+  "note": "Project-agnostic site-context routing; AHL legacy menu groups follow loadMenucon DOM #tr_<menu> > td > table; leaf URLs scoped to current project site",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,7 +10,7 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "f079e580d23b8e358fbe13b1f95eea272dff1ec7"
+      "sha1": "5f5b68bdbd7ab722ada4fbb757b058a2d61442ba"
     },
     {
       "path": "extension/manifest.json",
