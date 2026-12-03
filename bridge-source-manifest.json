@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "b6971e10b2f6e4d2e8d60e01e3f0f1cdfd950156",
-  "note": "Reviewed AHL menu navigation and safe sole-tab pin recovery after extension reload; AHL remains read-only except menu navigation",
+  "originCommit": "0904d3e0b075c66b7f5877e6bcbfceb4e7c875cb",
+  "note": "Reviewed AHL menu navigation, safe sole-tab pin recovery, and legacy submenu reveal; AHL remains read-only except navigation",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,11 +10,11 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "7edef8bb7be85f2ebe4c272d8cadda1ee123c3ce"
+      "sha1": "f31f1fab7e1a3a9528cb7331fb267cb567e88d87"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "c9c5e34808777cc689fc317b9566462ae45336b0"
+      "sha1": "a4a196e8fbdc8bbc2a04f90e385f5188c9e11f01"
     },
     {
       "path": "extension/popup.html",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "3a5106001aeaf4924ac87c0a17626565c63cae04"
+      "sha1": "dca6453af52d968eca6ba6d2861e1205954591d8"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -206,7 +206,7 @@
     },
     {
       "path": "tests/anhiepluc-routing.test.mjs",
-      "sha1": "9b35a849b210144c77315c3ffbfae6b2d67f23d1"
+      "sha1": "a433fe7a63f1a2bc853e986a965cf8dbbff420a7"
     },
     {
       "path": "tests/bridge.test.mjs",
