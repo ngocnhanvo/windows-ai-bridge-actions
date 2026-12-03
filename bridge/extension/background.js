@@ -7,6 +7,7 @@ const sessionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), n=>n.to
 let token = null;
 let processing = false;
 let timer = null;
+let lastSuccessfulPoll = 0;
 let profileAlias = '';
 let profileInstanceId = '';
 let boundWindowId = null;
@@ -1393,6 +1394,7 @@ async function poll() {
   try {
     if(!token) await connect();
     const {job,extensionVersion}=await api('/v1/poll');
+    lastSuccessfulPoll=Date.now();
     // Unpacked extension files can change when the Windows Agent self-updates.
     // Once this small bootstrap is installed, reload only this extension when
     // the trusted local Agent advertises a new manifest version. No page reload,
@@ -1481,9 +1483,10 @@ chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
       queueChildWindowSync()
     ]).then(([state,session,tabs,childWindows])=>{
       const current=tabs[0];
-      sendResponse({browser:chromeOrEdge,connected:!!token,pinnedTabId:state.pinnedTabId??null,
+      sendResponse({browser:chromeOrEdge,connected:lastSuccessfulPoll>0 && Date.now()-lastSuccessfulPoll<10000,pinnedTabId:state.pinnedTabId??null,
         profileAlias:state.profileAlias??'',boundWindowId:Number.isInteger(state.boundWindowId)?state.boundWindowId:null,
         activeSite:availableTab(current)?pinnableSiteTag(current.url):null,
+        activeTabId:availableTab(current)?current.id:null,
         pinnedSites:session.pinnedSiteTabs||{},requiredSites:state.strictPinnedSites||{},
         childWindows});
     }).catch(()=>sendResponse({browser:chromeOrEdge,connected:!!token,code:'STATUS_FAILED'}));
@@ -1506,7 +1509,8 @@ chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
         profileAlias,boundWindowId});
       await refreshBinding();
       await queueChildWindowSync();
-      token=null;
+      // Chrome window/profile routing is included on every poll; re-pairing
+      // here only caused the popup to show a misleading offline status.
       sendResponse({ok:true,site:tag,tabId:tab.id});
     }).catch(()=>sendResponse({ok:false,code:'PIN_FAILED'}));
     return true;

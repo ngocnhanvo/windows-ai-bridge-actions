@@ -59,9 +59,57 @@ test('UI commands do not activate any tab or focus any window',()=>{
 });
 test('popup exposes explicit per-site pinning controls',async()=>{
   const html=await readFile(new URL('../extension/popup.html',import.meta.url),'utf8');
-  assert.match(html,/id="pinSite"/);
-  assert.match(html,/id="unpinSite"/);
+  assert.match(html,/id="tabAction"/);
+  assert.doesNotMatch(html,/id="bind"|id="unbind"|id="profile"|id="pinSite"|id="unpinSite"/);
   assert.match(script,/bridge\.pinSite/);
   assert.match(script,/bridge\.unpinSite/);
   assert.match(script,/storage\.session\.get\('pinnedSiteTabs'\)/);
+});
+
+test('one popup button handles pin, unpin and replacement without separate window controls',async()=>{
+  const popup=await readFile(new URL('../extension/popup.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../extension/popup.html',import.meta.url),'utf8');
+  assert.equal(html.split('<button ').length-1,1);
+  assert.equal(popup.includes("'bridge.bindWindow'"),false);
+  assert.equal(popup.includes("'bridge.unbindWindow'"),false);
+  const fields=new Map();
+  const actions={};
+  for(const id of ['status','heading','tabAction','currentTab','pinnedSites','childWindows']){
+    fields.set(id,{textContent:'',disabled:false,addEventListener(type,handler){actions[id+':'+type]=handler;}});
+  }
+  let info={connected:true,activeSite:'anco1',activeTabId:101,pinnedSites:{},childWindows:[]};
+  const events=[];
+  const scope={
+    document:{getElementById:id=>fields.get(id)},
+    chrome:{runtime:{
+      getManifest:()=>({version:'0.9.11'}),
+      sendMessage:async message=>{
+        if(message.kind==='bridge.status')return info;
+        events.push(message.kind);
+        return {ok:true};
+      }
+    }},
+    Number
+  };
+  runInNewContext(popup,scope);
+  await scope.render();
+  assert.match(fields.get('tabAction').textContent,/Giao tab Anco1/);
+  await actions['tabAction:click']();
+  assert.equal(events.at(-1),'bridge.pinSite');
+
+  info={...info,pinnedSites:{anco1:101}};
+  await scope.render();
+  assert.match(fields.get('tabAction').textContent,/Ngừng giao/);
+  await actions['tabAction:click']();
+  assert.equal(events.at(-1),'bridge.unpinSite');
+
+  info={...info,pinnedSites:{anco1:102}};
+  await scope.render();
+  assert.match(fields.get('tabAction').textContent,/Chuyển Agent sang tab/);
+  await actions['tabAction:click']();
+  assert.equal(events.at(-1),'bridge.pinSite');
+
+  info={...info,activeSite:null,activeTabId:null};
+  await scope.render();
+  assert.equal(fields.get('tabAction').disabled,true);
 });

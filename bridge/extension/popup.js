@@ -1,56 +1,56 @@
 const status=document.getElementById('status');
-const profile=document.getElementById('profile');
+const tabAction=document.getElementById('tabAction');
+let currentAction=null;
 function request(kind,extra={}){return chrome.runtime.sendMessage({kind,...extra});}
-function validAlias(value){return /^[A-Za-z0-9._-]{1,40}$/.test(value);}
 async function render(){
   try{
     const info=await request('bridge.status');
-    if(info.profileAlias)profile.value=info.profileAlias;
-    const parts=[info.connected?'Agent: đã kết nối':'Agent: chưa kết nối'];
-    parts.push('Profile: '+(info.profileAlias||'chưa đặt'));
-    parts.push('Window: '+(Number.isInteger(info.boundWindowId)?info.boundWindowId:'chưa gán'));
-    status.textContent=parts.join('\n');
+    document.getElementById('heading').textContent='ANCO Local Agent · v'+chrome.runtime.getManifest().version;
+    status.textContent=info.connected?'Agent: đã kết nối':'Agent: đang kết nối lại…';
     const tags={anco1:'Anco1',ancotrading:'AncoTrading'};
     const current=info.activeSite;
+    const currentId=info.activeTabId;
+    const pinnedId=current?info.pinnedSites?.[current]:null;
+    const onPinnedTab=Number.isInteger(pinnedId)&&pinnedId===currentId;
     document.getElementById('currentTab').textContent=current
-      ?'Tab hiện tại: '+tags[current]+' — có thể ghim cho Agent'
-      :'Tab hiện tại không phải Anco1/AncoTrading trên localhost.';
-    document.getElementById('pinSite').disabled=!current;
-    document.getElementById('unpinSite').disabled=!current;
+      ?'Tab hiện tại: '+tags[current]
+      :'Mở tab chính Anco1 hoặc AncoTrading để giao cho Agent.';
+    currentAction=current?(onPinnedTab?'bridge.unpinSite':'bridge.pinSite'):null;
+    tabAction.disabled=!currentAction;
+    tabAction.textContent=!current?'Chọn tab Anco1 hoặc AncoTrading'
+      :onPinnedTab?'Ngừng giao tab '+tags[current]
+      :Number.isInteger(pinnedId)?'Chuyển Agent sang tab '+tags[current]+' này'
+      :'Giao tab '+tags[current]+' này cho Agent';
     document.getElementById('pinnedSites').textContent=Object.entries(tags)
       .map(([tag,label])=>label+': '+(Number.isInteger(info.pinnedSites?.[tag])
-        ?'đã ghim tab #'+info.pinnedSites[tag]
-        :info.requiredSites?.[tag]?'cần ghim lại (Agent tạm dừng)':'chưa ghim'))
-      .join(' | ');
+        ?'đã giao':'chưa giao')).join('  |  ');
     const pdf=(Array.isArray(info.childWindows)?info.childWindows:[])
       .filter(c=>c.site==='anco1'&&c.kind==='pdf'&&Number.isInteger(c.tabId));
     document.getElementById('childWindows').textContent=pdf.length
-      ?'Anco1: đang theo dõi '+pdf.length+' cửa sổ PDF con (tab '+pdf.map(c=>'#'+c.tabId).join(', ')+').'
+      ?'Anco1: đang theo dõi '+pdf.length+' cửa sổ PDF con.'
       :'Anco1: không có cửa sổ PDF con đang mở.';
-  }catch{status.textContent='Chưa kết nối tới Local Agent';}
+  }catch{
+    currentAction=null;
+    tabAction.disabled=true;
+    status.textContent='Không thể đọc trạng thái Extension';
+    tabAction.textContent='Thử mở lại tiện ích';
+  }
 }
-document.getElementById('bind').addEventListener('click',async()=>{
-  const alias=profile.value.trim();
-  if(!validAlias(alias)){status.textContent='Alias chỉ gồm chữ, số, dấu . _ - (1–40 ký tự).';return;}
-  const result=await request('bridge.bindWindow',{profileAlias:alias});
-  status.textContent=result?.ok
-    ?'Đã gán profile '+result.profileAlias+' vào window '+result.boundWindowId+'.'
-    :'Không thể gán cửa sổ hiện tại: '+(result?.code||'UNKNOWN');
-  await render();
-});
-document.getElementById('unbind').addEventListener('click',async()=>{
-  await request('bridge.unbindWindow');
-  await render();
+tabAction.addEventListener('click',async()=>{
+  const action=currentAction;
+  if(!action)return;
+  tabAction.disabled=true;
+  try{
+    const result=await request(action);
+    if(!result?.ok){
+      status.textContent='Không thực hiện được: '+(result?.code||'UNKNOWN');
+      return;
+    }
+    await render();
+  }catch{
+    status.textContent='Không thể thực hiện thao tác với Extension';
+  }finally{
+    if(currentAction)tabAction.disabled=false;
+  }
 });
 render();
-
-document.getElementById('pinSite').addEventListener('click',async()=>{
-  const result=await request('bridge.pinSite');
-  if(!result?.ok)status.textContent='Không thể ghim tab: '+(result?.code||'UNKNOWN');
-  await render();
-});
-document.getElementById('unpinSite').addEventListener('click',async()=>{
-  const result=await request('bridge.unpinSite');
-  if(!result?.ok)status.textContent='Không thể bỏ ghim: '+(result?.code||'UNKNOWN');
-  await render();
-});
