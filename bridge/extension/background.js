@@ -225,7 +225,7 @@ async function getTargetTab(targetSite=null) {
     const [all,session,state]=await Promise.all([
       chrome.tabs.query({}),
       chrome.storage.session.get(['pinnedTabs','pinnedSiteTabs']),
-      chrome.storage.local.get(['pinnedSitePrefixes'])
+      chrome.storage.local.get(['pinnedSitePrefixes','strictPinnedSites'])
     ]);
     const ids=new Set([
       ...(Array.isArray(session.pinnedTabs)?session.pinnedTabs.filter(Number.isInteger):[]),
@@ -238,14 +238,19 @@ async function getTargetTab(targetSite=null) {
     // Extension reload may clear session IDs. Recover only a site prefix that
     // the user explicitly pinned before, and only when one matching tab exists
     // in the already-bound Chrome window.
+    const legacyTag=knownTargetTag(targetSite);
     const authorized=Object.keys(state.pinnedSitePrefixes||{}).some(prefix=>
-      targetSite===prefix || targetSite.startsWith(prefix));
+      targetSite===prefix || targetSite.startsWith(prefix)) ||
+      (!!legacyTag && state.strictPinnedSites?.[legacyTag]===true);
     if(authorized&&Number.isInteger(boundWindowId)){
       const recovered=all.filter(tab=>tab.windowId===boundWindowId&&
         availableTab(tab)&&matchesTarget(tab.url,targetSite));
       if(recovered.length===1){
         const next=[...new Set([...(session.pinnedTabs||[]).filter(Number.isInteger),recovered[0].id])];
-        await chrome.storage.session.set({pinnedTabs:next});
+        await Promise.all([
+          chrome.storage.session.set({pinnedTabs:next}),
+          chrome.storage.local.set({pinnedSitePrefixes:{...(state.pinnedSitePrefixes||{}),[targetSite]:true}})
+        ]);
         return recovered[0];
       }
       if(recovered.length>1)return null;
