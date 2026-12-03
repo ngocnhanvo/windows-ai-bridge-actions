@@ -22,6 +22,11 @@ async function render(){
         ?'đã ghim tab #'+info.pinnedSites[tag]
         :info.requiredSites?.[tag]?'cần ghim lại (Agent tạm dừng)':'chưa ghim'))
       .join(' | ');
+    const pdf=(Array.isArray(info.childWindows)?info.childWindows:[])
+      .filter(c=>c.site==='anco1'&&c.kind==='pdf'&&Number.isInteger(c.tabId));
+    document.getElementById('childWindows').textContent=pdf.length
+      ?'Anco1: đang theo dõi '+pdf.length+' cửa sổ PDF con (tab '+pdf.map(c=>'#'+c.tabId).join(', ')+').'
+      :'Anco1: không có cửa sổ PDF con đang mở.';
   }catch{status.textContent='Chưa kết nối tới Local Agent';}
 }
 document.getElementById('bind').addEventListener('click',async()=>{

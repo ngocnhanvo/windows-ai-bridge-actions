@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "6639fc7530c14e1c7d54eac1261117b2b96108a7",
-  "note": "Reviewed ANCO Local Agent extension v0.9.9: independent session-scoped site tab pins; no focus stealing; fail-closed on tab closure/restart; menu verification.",
+  "originCommit": "7b914df9ef2a718451c7de659d25e1496a80309e",
+  "note": "Reviewed ANCO Local Agent v0.9.10: passive strict child PDF window tracking (pinned opener, localhost exact path), no focus change or printing",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,19 +10,19 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "bc6bd18a6e9eb441e3d635767e44cd264fc122bc"
+      "sha1": "1c6c7345b0c21cd38393620ec95350465b48c4e4"
     },
     {
       "path": "extension/manifest.json",
-      "sha1": "67eff382e3e1774544a83e5c91d4bcf46807b9f5"
+      "sha1": "da5d7b821048df5120b739deba1f8b6c1a05d0e6"
     },
     {
       "path": "extension/popup.html",
-      "sha1": "10d3c7c2d27740efc3b76bdeccb77270ad3f8b50"
+      "sha1": "47702922dae926bb6cc6570d75ec9505fa26cc68"
     },
     {
       "path": "extension/popup.js",
-      "sha1": "73087537c93a01640e673221c93b90cdce140f34"
+      "sha1": "c695eab7a79f125fcbea1981d6c23ec3d5e68318"
     },
     {
       "path": "package.json",
@@ -215,6 +215,10 @@
     {
       "path": "tests/browser-site-policy.test.mjs",
       "sha1": "af53e64a8ca8d09c028cd556aed1e6cdd99fea69"
+    },
+    {
+      "path": "tests/child-window-tracking.test.mjs",
+      "sha1": "8a88aeab81d23d5336a9d3531dffad1fdfbb1b52"
     },
     {
       "path": "tests/desktop-active.test.mjs",

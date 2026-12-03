@@ -86,6 +86,53 @@ function knownTargetTag(urlText){
   return null;
 }
 
+/**
+ * Observe only PDF popup windows opened by the user-pinned Anco1 tab.
+ * No PDF URL, query string, document title or page data is persisted.
+ * Child windows are never selected as the business-operation target.
+ */
+function isAncoPdfUrl(urlText){
+  try{
+    const u=new URL(urlText);
+    return u.origin==='http://localhost' &&
+      u.pathname.toLowerCase()==='/anco1/viewpdfpublic/index.aspx';
+  }catch{return false;}
+}
+function pinnableSiteTag(urlText){
+  const tag=knownTargetTag(urlText);
+  return tag==='anco1' && isAncoPdfUrl(urlText)?null:tag;
+}
+function isAncoPdfChild(tab,parent){
+  return availableTab(tab) && availableTab(parent) &&
+    Number.isInteger(tab.windowId) && Number.isInteger(parent.windowId) &&
+    tab.windowId!==parent.windowId &&
+    tab.openerTabId===parent.id && tab.id!==parent.id &&
+    isAncoPdfUrl(tab.url);
+}
+async function syncChildWindows(){
+  const [session,all]=await Promise.all([
+    chrome.storage.session.get('pinnedSiteTabs'),
+    chrome.tabs.query({})
+  ]);
+  const pinnedId=session.pinnedSiteTabs?.anco1;
+  const parent=Number.isInteger(pinnedId)
+    ?all.find(t=>t.id===pinnedId && pinnableSiteTag(t.url)==='anco1')
+    :null;
+  const children=parent
+    ?all.filter(t=>isAncoPdfChild(t,parent)).slice(0,16)
+      .map(t=>({site:'anco1',kind:'pdf',parentTabId:parent.id,tabId:t.id,windowId:t.windowId}))
+    :[];
+  await chrome.storage.session.set({trackedChildWindows:children});
+  return children;
+}
+// Serialize updates to avoid late onUpdated events overwriting a newer
+// tab-close, unpin or navigation snapshot.
+let childWindowSync=Promise.resolve([]);
+function queueChildWindowSync(){
+  childWindowSync=childWindowSync.catch(()=>[]).then(()=>syncChildWindows());
+  return childWindowSync;
+}
+
 async function refreshBinding(){
   const saved=await chrome.storage.local.get(['profileAlias','profileInstanceId','boundWindowId','pinnedTabId']);
   profileAlias=validProfileAlias(saved.profileAlias)?saved.profileAlias:'';
@@ -1380,7 +1427,7 @@ async function poll() {
 
 function startPolling(){
   if(timer)clearInterval(timer);
-  refreshBinding().then(()=>poll()).catch(()=>{});
+  refreshBinding().then(()=>queueChildWindowSync()).then(()=>poll()).catch(()=>{});
   timer=setInterval(()=>{poll().catch(()=>{});},750);
 }
 
@@ -1398,8 +1445,15 @@ chrome.tabs.onActivated.addListener(async ({tabId})=>{
     await refreshBinding();
   }catch{}
 });
+chrome.tabs.onCreated.addListener(()=>{
+  // The popup may start as about:blank; its final URL is handled onUpdated.
+  queueChildWindowSync().catch(()=>{});
+});
 chrome.tabs.onUpdated.addListener((_tabId,changeInfo)=>{
-  if(changeInfo.url)refreshBinding().catch(()=>{});
+  if(changeInfo.url){
+    refreshBinding().catch(()=>{});
+    queueChildWindowSync().catch(()=>{});
+  }
 });
 chrome.tabs.onRemoved.addListener(removedId=>{
   (async()=>{
@@ -1411,6 +1465,7 @@ chrome.tabs.onRemoved.addListener(removedId=>{
     }
     if(changed)await chrome.storage.session.set({pinnedSiteTabs:pinned});
     await refreshBinding();
+    await queueChildWindowSync();
   })().catch(()=>{});
 });
 chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
@@ -1418,20 +1473,22 @@ chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
     Promise.all([
       chrome.storage.local.get(['pinnedTabId','profileAlias','boundWindowId','strictPinnedSites']),
       chrome.storage.session.get('pinnedSiteTabs'),
-      chrome.tabs.query({active:true,currentWindow:true})
-    ]).then(([state,session,tabs])=>{
+      chrome.tabs.query({active:true,currentWindow:true}),
+      queueChildWindowSync()
+    ]).then(([state,session,tabs,childWindows])=>{
       const current=tabs[0];
       sendResponse({browser:chromeOrEdge,connected:!!token,pinnedTabId:state.pinnedTabId??null,
         profileAlias:state.profileAlias??'',boundWindowId:Number.isInteger(state.boundWindowId)?state.boundWindowId:null,
-        activeSite:availableTab(current)?knownTargetTag(current.url):null,
-        pinnedSites:session.pinnedSiteTabs||{},requiredSites:state.strictPinnedSites||{}});
+        activeSite:availableTab(current)?pinnableSiteTag(current.url):null,
+        pinnedSites:session.pinnedSiteTabs||{},requiredSites:state.strictPinnedSites||{},
+        childWindows});
     }).catch(()=>sendResponse({browser:chromeOrEdge,connected:!!token,code:'STATUS_FAILED'}));
     return true;
   }
   if(message?.kind==='bridge.pinSite'){
     chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
       const tab=tabs[0];
-      const tag=availableTab(tab)?knownTargetTag(tab.url):null;
+      const tag=availableTab(tab)?pinnableSiteTag(tab.url):null;
       if(!tag||!Number.isInteger(tab.windowId))
         return sendResponse({ok:false,code:'SITE_NOT_SUPPORTED'});
       const [session,state]=await Promise.all([
@@ -1444,6 +1501,7 @@ chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
       await chrome.storage.local.set({strictPinnedSites:{...(state.strictPinnedSites||{}),[tag]:true},
         profileAlias,boundWindowId});
       await refreshBinding();
+      await queueChildWindowSync();
       token=null;
       sendResponse({ok:true,site:tag,tabId:tab.id});
     }).catch(()=>sendResponse({ok:false,code:'PIN_FAILED'}));
@@ -1451,7 +1509,7 @@ chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
   }
   if(message?.kind==='bridge.unpinSite'){
     chrome.tabs.query({active:true,currentWindow:true}).then(async tabs=>{
-      const tag=availableTab(tabs[0])?knownTargetTag(tabs[0].url):null;
+      const tag=availableTab(tabs[0])?pinnableSiteTag(tabs[0].url):null;
       if(!tag)return sendResponse({ok:false,code:'SITE_NOT_SUPPORTED'});
       const {pinnedSiteTabs}=await chrome.storage.session.get('pinnedSiteTabs');
       const pinned={...(pinnedSiteTabs||{})};
@@ -1459,6 +1517,7 @@ chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
       // Retain strictPinnedSites: an unpinned site must never silently revert
       // to guessing from active or last-accessed tabs.
       await chrome.storage.session.set({pinnedSiteTabs:pinned});
+      await queueChildWindowSync();
       sendResponse({ok:true,site:tag});
     }).catch(()=>sendResponse({ok:false,code:'UNPIN_FAILED'}));
     return true;
