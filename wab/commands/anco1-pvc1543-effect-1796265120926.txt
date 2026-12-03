@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-pvc1543-effect-1796265120926","action":"browser.anco1.transfer.effect","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:37:00.926Z","site":"http://localhost/anco1/","documentNumber":"PVC/01543/26","controlId":"c0","pageToken":"e6f46d031b55685423de8bdb"}
+```
