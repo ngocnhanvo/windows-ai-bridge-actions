@@ -136,7 +136,8 @@ export class ActiveTabRelay {
       const profileInstanceId=String(req.headers['x-wab-profile-instance']??'');
       const profileInstanceValid=/^[a-f0-9]{32}$/.test(profileInstanceId);
       const windowBound=req.headers['x-wab-window']==='bound';
-      const targets=String(req.headers['x-wab-targets']??'').split(',').filter(x=>['anco1','ancotrading','anhiepluc'].includes(x));
+      const targets=String(req.headers['x-wab-targets']??'').split(',')
+        .filter(x=>/^[a-z0-9_-]{1,40}$/.test(x)).slice(0,32);
       const countHeader=req.headers['x-wab-anco1-pdf-children'];
       // Untrusted client metadata is strictly bounded; never accept paths,
       // PDF details, or tab identifiers from this header.
@@ -283,9 +284,13 @@ export class ActiveTabRelay {
   }
 
   requestOpen(profile,targetSite) {
-    const allowed=new Set(['http://localhost/anco1/','http://localhost/ancotrading/','http://localhost/anhiepluc/']);
-    if(typeof profile!=='string'||!/^[A-Za-z0-9._-]{1,40}$/.test(profile)||
-       !allowed.has(targetSite))
+    let safe=false;
+    try{
+      const u=new URL(targetSite);
+      safe=['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!u.search&&!u.hash&&
+        u.href===targetSite&&u.pathname.endsWith('/');
+    }catch{}
+    if(typeof profile!=='string'||!/^[A-Za-z0-9._-]{1,40}$/.test(profile)||!safe)
       return Promise.resolve({status:'denied',result:{code:'INVALID_OPEN_REQUEST'}});
     if(!this.server)return Promise.resolve({status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}});
     const active=this.dedupeClientEntries([...this.clients.entries()]).filter(([,c])=>
@@ -350,15 +355,9 @@ export class ActiveTabRelay {
     return this.enqueue(command.site,command.action.slice('browser.'.length),command,transferGuard,profile);
   }
 
-  targetTag(targetSite){
-    try{
-      const u=new URL(targetSite);
-      if(u.origin!=='http://localhost')return null;
-      const p=u.pathname.toLowerCase();
-      if(p.startsWith('/anco1/'))return 'anco1';
-      if(p.startsWith('/ancotrading/'))return 'ancotrading';
-      if(p.startsWith('/anhiepluc/'))return 'anhiepluc';
-    }catch{}
+  targetTag(_targetSite){
+    // Routing is project-agnostic. The extension resolves the exact pinned tab
+    // from the site prefix supplied by the current project context.
     return null;
   }
 
