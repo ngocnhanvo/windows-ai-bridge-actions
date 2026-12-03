@@ -126,23 +126,24 @@ test('Actions channel executes one command and writes one result file',async()=>
   }finally{await rm(dir,{recursive:true,force:true});}
 });
 
-test('GitHub Actions channel reads public raw queue and uses PAT only for result write',async()=>{
+test('GitHub Actions channel resolves immutable head and uses PAT only for result write',async()=>{
   const requests=[];
+  const sha='a'.repeat(40);
   const fetchImpl=async(url,options)=>{
     requests.push({url,options});
-    if(url.includes('/wab/queue.json?'))return {ok:true,status:200,text:async()=>JSON.stringify(['action-ping1'])};
-    if(url.includes('/wab/commands/action-ping1.txt?'))return {ok:true,status:200,text:async()=>formatCommand(cmd('action-ping1'))};
-    if(url.includes('/wab/results/action-ping1.txt?'))return {ok:false,status:404,text:async()=>''};
+    if(url.endsWith('/'+sha+'/wab/queue.json'))return {ok:true,status:200,text:async()=>JSON.stringify(['action-ping1'])};
+    if(url.endsWith('/'+sha+'/wab/commands/action-ping1.txt'))return {ok:true,status:200,text:async()=>formatCommand(cmd('action-ping1'))};
+    if(url.endsWith('/'+sha+'/wab/results/action-ping1.txt'))return {ok:false,status:404,text:async()=>''};
     return {ok:true,status:201,json:async()=>({content:{sha:'x'}})};
   };
-  const ch=new GitHubActionsChannel({repo:'ngocnhanvo/windows-ai-bridge-actions',token:'secret',fetchImpl});
+  const ch=new GitHubActionsChannel({repo:'ngocnhanvo/windows-ai-bridge-actions',token:'secret',fetchImpl,headResolver:async()=>sha});
   const commands=await ch.listCommands();
   assert.equal(commands[0].id,'action-ping1');
   assert.equal(await ch.hasResult('action-ping1'),false);
   await ch.postResult(cmd('action-ping1'),'{}\n');
   const reads=requests.filter(x=>x.options.method==='GET');
   const writes=requests.filter(x=>x.options.method==='PUT');
-  assert.ok(reads.every(x=>x.url.startsWith('https://raw.githubusercontent.com/ngocnhanvo/windows-ai-bridge-actions/main/')));
+  assert.ok(reads.every(x=>x.url.startsWith('https://raw.githubusercontent.com/ngocnhanvo/windows-ai-bridge-actions/'+sha+'/')));
   assert.ok(reads.every(x=>!Object.hasOwn(x.options.headers,'Authorization')));
   assert.equal(writes.length,1);
   assert.ok(writes[0].url.startsWith('https://api.github.com/repos/ngocnhanvo/windows-ai-bridge-actions/contents/wab/results/'));

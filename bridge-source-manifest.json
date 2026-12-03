@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "3efa5e6c346202135b340bc7d877e7dca4e02fb8",
-  "note": "Reviewed Bridge v0.8.2: public queue/commands/results are read from raw.githubusercontent.com; PAT is used only for sanitized result/status writes.",
+  "originCommit": "8b63d582a578e51fe0a041f5a7cada3cac76127a",
+  "note": "Reviewed Bridge v0.8.4: immutable Actions queue head resolved by fixed git ls-remote; queue reads use raw commit SHA; PAT only writes sanitized results.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -26,7 +26,7 @@
     },
     {
       "path": "package.json",
-      "sha1": "693758d7fca47b1ad372d516d4566079cbe1a363"
+      "sha1": "7e9afc48f8964645907e3bed1a15caee14e03b6a"
     },
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
@@ -66,7 +66,7 @@
     },
     {
       "path": "scripts/Save-Token.ps1",
-      "sha1": "ef710bc8ee7d60a8acd763d7508915bc56a9a4eb"
+      "sha1": "2815a608fba60a465284d01bbc955d5d9dddffac"
     },
     {
       "path": "scripts/Start-Agent.ps1",
@@ -75,6 +75,10 @@
     {
       "path": "scripts/Stop-Agent.ps1",
       "sha1": "b64f350d56ce7199501a9fd38a573ed1472e1457"
+    },
+    {
+      "path": "scripts/Test-ActionsToken.ps1",
+      "sha1": "acdf329375b836a66856d630346c4ae70d4a0c9f"
     },
     {
       "path": "scripts/Update-Agent.ps1",
@@ -134,7 +138,7 @@
     },
     {
       "path": "src/github-actions.mjs",
-      "sha1": "9dddb759d4a9e78369ddd7250749059a88ace48b"
+      "sha1": "5f5e0d914ba1ab10402323d0af35ed51f68135e0"
     },
     {
       "path": "src/github.mjs",
@@ -178,7 +182,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "dc672e160ebbb5d64573c9b5d348217968367f57"
+      "sha1": "6e394c144676393d27f3b230cf43621d63cb18bc"
     },
     {
       "path": "tests/browser-controls.test.mjs",
