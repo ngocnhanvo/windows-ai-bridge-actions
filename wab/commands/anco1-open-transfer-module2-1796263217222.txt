@@ -1,0 +1,4 @@
+WAB_CMD_V1
+```json
+{"id":"anco1-open-transfer-module2-1796263217222","action":"browser.click","sessionId":"anco1-actions","expiresAt":"2026-12-03T02:05:17.222Z","site":"http://localhost/anco1/","controlId":"c19","pageToken":"46d012b8f7460a430e666d75"}
+```
