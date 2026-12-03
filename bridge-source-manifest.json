@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "d0a59ce045ef4233f8f895dacdfea4d88286df80",
-  "note": "Project-agnostic site-context routing to explicitly pinned HTTP/HTTPS tabs; generic safe navigation and jqGrid inspection; business-specific side effects keep separate guards",
+  "originCommit": "62fcc5404fc81e445b0cbd1548764a021e71ecda",
+  "note": "Project-agnostic pinned-tab routing by site context, with one-time migration from legacy named-site pins; generic navigation/jqGrid, guarded business-specific actions",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,7 +10,7 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "8a939f1ef0ab2b5a42f47a5724fc247e08c60c03"
+      "sha1": "5c3ed4ed724f6e5b2cfef649d0d1faa7bbc6f1c7"
     },
     {
       "path": "extension/manifest.json",
