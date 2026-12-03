@@ -1,0 +1,1 @@
+{"version":1,"id":"anco1-open-transfer-module-1796263117102","sessionId":"anco1-actions","status":"ok","result":{"code":"CONTROL_CLICKED","browser":"chrome","origin":"http://localhost","path":"/anco1/MainPage.aspx","controlId":"c13","note":"Click invoked in the browser; any business-side effect must be separately verified"}}
