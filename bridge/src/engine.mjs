@@ -16,7 +16,7 @@ export async function execute(command, config, { activeTabRelay, restartRelay } 
   if (stale) return { status: 'denied', result: { code: stale } };
   if (command.action === 'ping') return { status: 'ok', result: { message: 'pong', protocol: 1 } };
   if (command.action === 'capabilities') return { status: 'ok',
-    result: { protocol: 1, mode: 'scoped-browser-controls', approvedPublicTools: approvedToolNames(), actions: ['ping', 'capabilities', 'agent.status', 'agent.relay.restart', 'tool.install', 'tool.status', 'desktop.block', 'desktop.unblock', 'browser.site.block', 'browser.site.unblock', ...(config.browserBridge?.enabled !== false ? ['browser.active','browser.controls','browser.menu.open','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read','browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect','browser.setup','browser.bridge.status','browser.extension.reload','browser.chrome.open-extensions','browser.ancotrading.export.open'] : []), ...(config.updates?.enabled ? ['agent.update'] : []), ...(config.browser.enabled ? ['browser.observe', ...(Object.values(config.browser.apps).some(app => app.exposeUiLabels) ? ['browser.inspect'] : [])] : []), ...(config.desktop?.enabled ? ['desktop.active','desktop.excel.open','desktop.excel.open.latest-ancotrading-export','desktop.excel.inspect','desktop.excel.read','desktop.excel.selftest'] : [])],
+    result: { protocol: 1, mode: 'scoped-browser-controls', approvedPublicTools: approvedToolNames(), actions: ['ping', 'capabilities', 'agent.status', 'agent.relay.restart', 'tool.install', 'tool.status', 'desktop.block', 'desktop.unblock', 'browser.site.block', 'browser.site.unblock', ...(config.browserBridge?.enabled !== false ? ['browser.active','browser.controls','browser.menu.open','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read','browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect','browser.setup','browser.bridge.status','browser.extension.reload','browser.chrome.open-extensions'] : []), ...(config.updates?.enabled ? ['agent.update'] : []), ...(config.browser.enabled ? ['browser.observe', ...(Object.values(config.browser.apps).some(app => app.exposeUiLabels) ? ['browser.inspect'] : [])] : []), ...(config.desktop?.enabled ? ['desktop.active','desktop.excel.open','desktop.excel.open.latest-ancotrading-export','desktop.excel.inspect','desktop.excel.read','desktop.excel.selftest'] : [])],
       apps: config.browser.enabled ? Object.keys(config.browser.apps) : [] } };
   if (command.action === 'agent.status') {
     const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -47,15 +47,6 @@ export async function execute(command, config, { activeTabRelay, restartRelay } 
   // deposits the exact verified file; it never executes a downloaded tool.
   if (command.action === 'tool.status') return inspectPublicTool(command.toolId);
   if (command.action === 'tool.install') return installPublicTool(command.toolId);
-  if (command.action === 'browser.ancotrading.export.open') {
-    if (command.site !== 'http://localhost/ancotrading/' || config.browserBridge?.enabled === false ||
-        isSiteDenied(command.site,config.browserBridge.deniedSites))
-      return {status:'denied',result:{code:'SITE_BLOCKED'}};
-    if(!activeTabRelay)return {status:'unavailable',result:{code:'BROWSER_RELAY_OFFLINE'}};
-    const snapshot=await activeTabRelay.requestSnapshot(command.site);
-    if(snapshot.status!=='ok')return snapshot;
-    return runWindowsAction(command.action,config,undefined,undefined,command);
-  }
   if (command.action === 'desktop.block' || command.action === 'desktop.unblock')
     return updateDesktopDenylist(command, config);
   if (command.action === 'browser.site.block' || command.action === 'browser.site.unblock')
