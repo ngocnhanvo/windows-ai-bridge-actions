@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "8bda962bc2cef0129c66e1f3ea4a96aca45a7ff4",
-  "note": "Exact-comment mailbox plus scoped AncoTrading jqGrid print controls preserved through sanitizer for real UI export acceptance.",
+  "originCommit": "ff115d6bc1778c814ed5d7879ea965472505a889",
+  "note": "Exact-ID extension reload: fixed chrome://extensions details URL, exact Bridge name+ID, unique dev-reload-button; no arbitrary URL/profile.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -83,6 +83,10 @@
     {
       "path": "scripts/Reload-ChromeExtension.ps1",
       "sha1": "44200a62f20a52ea3f9ea6df554cae9ea1defe31"
+    },
+    {
+      "path": "scripts/Reload-ChromeExtensionExact.ps1",
+      "sha1": "3dc792d658e1309b7193fafdd160df22e9a9a238"
     },
     {
       "path": "scripts/Resume-Agent.ps1",
@@ -202,7 +206,7 @@
     },
     {
       "path": "src/windows-automation.mjs",
-      "sha1": "c55442a375a54af751b12904ab1039d8a52b87ad"
+      "sha1": "5e65bc61aae1540ae2930c850310698772fa7d7a"
     },
     {
       "path": "test/public-tools.test.mjs",
@@ -274,7 +278,7 @@
     },
     {
       "path": "tests/windows-automation.test.mjs",
-      "sha1": "2731bc74f19d4dd8cd32918052d9b3f8addd6485"
+      "sha1": "3110b3bf4adaf6f294cc1ab308a0cb05c1f46331"
     }
   ]
 }
