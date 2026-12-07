@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "4b7bd72d5eb50cb078b7ed331165e19d4eb3281c",
+  "originCommit": "a0cebc40a7bda62ac64084412004eefb4f3b5d84",
   "note": "Safe browser relay restart with fixed-purpose cleanup of the retired standalone Browser Host only; no arbitrary shell, path, process or Scheduled Task input.",
   "files": [
     {
@@ -266,7 +266,7 @@
     },
     {
       "path": "tests/windows-automation.test.mjs",
-      "sha1": "9fce67015b88a1fe3f8ef4a1579e0176943d04f7"
+      "sha1": "ff20e5c759d312edb0698fea597fdd78650e27c1"
     }
   ]
 }
