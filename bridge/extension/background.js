@@ -763,7 +763,7 @@ async function operateControls(task) {
     // jqGrid filter fields, without hiding the top-level ribbon navigation.
     const featured=ordinary.filter(x =>
       x.kind==='gridfooter' || x.kind==='printmenu' || x.kind==='printchoice' ||
-      (x.kind==='button' && String(label(x.el)).trim()==='In' &&
+      (x.kind==='button' &&
        !!x.el.closest?.('.ui-dialog')?.querySelector?.(
          '#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon')));
     const rest=ordinary.filter(x=>!featured.includes(x) &&
