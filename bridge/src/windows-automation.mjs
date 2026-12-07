@@ -19,9 +19,17 @@ const scripts={
     process:'chrome',file:fileURLToPath(new URL('../scripts/Reload-ChromeExtension.ps1',import.meta.url)),
     args:[],timeout:25000
   },
+  'browser.ancotrading.export.open': {
+    process:'chrome',file:fileURLToPath(new URL('../scripts/Open-AncoTradingExport.ps1',import.meta.url)),
+    args:[],timeout:15000
+  },
   'desktop.excel.open': {
     process:'excel',file:fileURLToPath(new URL('../scripts/Excel-Bridge.ps1',import.meta.url)),
     args:['-Action','Open'],timeout:20000
+  },
+  'desktop.excel.open.latest-ancotrading-export': {
+    process:'excel',file:fileURLToPath(new URL('../scripts/Open-Latest-AncoTradingExport.ps1',import.meta.url)),
+    args:[],timeout:25000
   },
   'desktop.excel.inspect': {
     process:'excel',file:fileURLToPath(new URL('../scripts/Excel-Bridge.ps1',import.meta.url)),
@@ -55,6 +63,15 @@ export function sanitizeWindowsAction(action,raw) {
     || !['ok','unavailable','denied','error'].includes(raw.status)
     || !CODE.test(raw.code??''))return {status:'error',result:{code:'WINDOWS_ACTION_INVALID_RESPONSE'}};
   const result={code:raw.code};
+  if(action==='browser.ancotrading.export.open' && raw.data && typeof raw.data==='object'){
+    const bound=value=>Number.isSafeInteger(value)&&value>=0?Math.min(value,20):0;
+    result.matches=bound(raw.data.matches);
+    result.invoked=raw.data.invoked===true;
+    result.foregroundChrome=raw.data.foregroundChrome===true;
+  }
+  if(action==='desktop.excel.open.latest-ancotrading-export' && raw.data && typeof raw.data==='object'){
+    result.workbookName=sanitizeUiLabel(raw.data.workbookName);
+  }
   if(action==='browser.extension.reload' && raw.data && typeof raw.data==='object'){
     const bound=value=>Number.isSafeInteger(value)&&value>=0?Math.min(value,100):0;
     result.managerWindow=raw.data.managerWindow===true;
