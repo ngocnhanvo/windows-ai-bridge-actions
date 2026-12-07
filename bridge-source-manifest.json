@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
   "originCommit": "ea916b628513bfe90bdcf5af55efd4e0b15b5c8c",
-  "note": "Pinned-tab invariant: normal browser controls and AncoTrading export selection must stay on the user-pinned tab without foreground Chrome/UI Automation takeover; foreground export helper removed.",
+  "note": "Pinned-tab invariant + exact-ID extension reload; foreground AncoTrading export action stays disabled, normal controls operate the user-pinned tab without focus takeover.",
   "files": [
     {
       "path": "config/agent.example.json",
