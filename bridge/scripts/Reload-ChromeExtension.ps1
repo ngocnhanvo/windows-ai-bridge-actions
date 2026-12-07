@@ -25,8 +25,9 @@ $script:chromeWindowCount=0
 $script:developerModeToggleFound=$false
 $script:developerModeToggled=$false
 function IsTargetExtensionName([string]$name) {
-    return (($name -match '(?i)ANCO Local Agent') -and ($name -match '(?i)Chrome Target')) -or
-           (($name -match '(?i)Windows AI Bridge') -and (($name -match '(?i)Active Tab') -or ($name -match '(?i)Chrome Target')))
+    return ($name -match '(?i)namkommocdlkehnjnmfdncklmnojeokd') -or
+           ((($name -match '(?i)ANCO Local Agent') -and ($name -match '(?i)Chrome Target')) -or
+           (($name -match '(?i)Windows AI Bridge') -and (($name -match '(?i)Active Tab') -or ($name -match '(?i)Chrome Target'))))
 }
 
 function Result([string]$status,[string]$code) {
