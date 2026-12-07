@@ -110,25 +110,51 @@ public static class WabExactReloadFg {
    if($null -eq $root){Result 'unavailable' 'EXTENSION_MANAGER_NOT_ACTIVE';exit 0}
    $script:managerWindow=$true
 
-   $all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
    $nameMatches=0;$idMatches=0;$reload=@()
-   foreach($n in $all){
+   $deadline=[DateTime]::UtcNow.AddSeconds(6)
+   do{
+     $nameMatches=0;$idMatches=0;$reload=@()
      try{
-       $name=([string]$n.Current.Name).Trim()
-       $aid=[string]$n.Current.AutomationId
-       if($name -ceq 'Windows AI Bridge — Chrome Target'){$nameMatches++}
-       if($name -ceq 'namkommocdlkehnjnmfdncklmnojeokd'){$idMatches++}
-       if($aid -ceq 'dev-reload-button' -and
-          $n.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-          $name -match '(?i)^(Tải lại|Reload|Reload extension)$'){
-         $reload+=,$n
+       $root=[System.Windows.Automation.AutomationElement]::FromHandle($browser.hwnd)
+       $all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+       foreach($n in $all){
+         try{
+           $name=([string]$n.Current.Name).Trim()
+           $aid=[string]$n.Current.AutomationId
+           if($name -ceq 'Windows AI Bridge — Chrome Target'){$nameMatches++}
+           if($name -ceq 'namkommocdlkehnjnmfdncklmnojeokd'){$idMatches++}
+           if($aid -ceq 'dev-reload-button' -and
+              $n.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+              $name -match '(?i)^(Tải lại|Reload|Reload extension)   $invoke=$null
+   if(-not $reload[0].TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)){
+     Result 'unavailable' 'EXTENSION_RELOAD_CONTROL_NOT_FOUND';exit 0
+   }
+   $script:reloadInvokable=1
+   $invoke.Invoke()
+   Start-Sleep -Seconds 1
+   Result 'ok' 'EXTENSION_RELOAD_CLICKED'
+ } finally {
+   if($temporaryOpened){
+     try{[System.Windows.Forms.SendKeys]::SendWait('^w')}catch{}
+   }
+ }
+}catch{
+ Result 'unavailable' 'CHROME_UI_AUTOMATION_FAILED'
+}
+){
+             $reload+=,$n
+           }
+         }catch{}
        }
      }catch{}
-   }
-   $script:targetMatches=$nameMatches
-   $script:reloadButtons=$reload.Count
-   $script:reloadSemanticMatches=$reload.Count
-   $script:titleMatched=($nameMatches -eq 1)
+     $script:targetMatches=[Math]::Max($script:targetMatches,$nameMatches)
+     $script:reloadButtons=[Math]::Max($script:reloadButtons,$reload.Count)
+     $script:reloadSemanticMatches=[Math]::Max($script:reloadSemanticMatches,$reload.Count)
+     $script:titleMatched=($nameMatches -eq 1)
+     if($nameMatches -eq 1 -and $idMatches -eq 1 -and $reload.Count -eq 1){break}
+     Start-Sleep -Milliseconds 400
+   }while([DateTime]::UtcNow -lt $deadline)
+
    if($nameMatches -ne 1 -or $idMatches -ne 1 -or $reload.Count -ne 1){
      Result 'unavailable' 'EXTENSION_RELOAD_CONTROL_NOT_FOUND';exit 0
    }
