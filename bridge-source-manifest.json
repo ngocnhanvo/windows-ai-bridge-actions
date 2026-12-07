@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "ecc3c1e561a180c345de94fd02005f885a9e2f70",
+  "originCommit": "f64a83caad59bf1f22d6fe86552a2f791e6648c7",
   "note": "Safe browser relay restart with fixed-purpose cleanup of the retired standalone Browser Host only; no arbitrary shell, path, process or Scheduled Task input.",
   "files": [
     {
@@ -74,7 +74,7 @@
     },
     {
       "path": "scripts/Reload-ChromeExtension.ps1",
-      "sha1": "2e9b16658671bc2d63430522f00eaa98e4e1390e"
+      "sha1": "44200a62f20a52ea3f9ea6df554cae9ea1defe31"
     },
     {
       "path": "scripts/Resume-Agent.ps1",
@@ -250,7 +250,7 @@
     },
     {
       "path": "tests/menu-open.test.mjs",
-      "sha1": "b60e6b81b95429b61e8beb2bf340e8a9a156ed52"
+      "sha1": "f19edaf16f78785a47159b4c373407ccc377a30e"
     },
     {
       "path": "tests/no-llm-api.test.mjs",
