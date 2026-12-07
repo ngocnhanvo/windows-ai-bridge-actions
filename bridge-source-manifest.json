@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
   "originCommit": "ba7679a6e3996d53623856718041df873a1f651b",
-  "note": "Exact-comment mailbox; AncoTrading print toolbar normalized at Agent sanitizer while extension keeps strict DOM guard.",
+  "note": "Pinned-tab invariant + exact-ID extension reload with bounded UIA wait; foreground AncoTrading export action remains disabled.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -82,7 +82,7 @@
     },
     {
       "path": "scripts/Reload-ChromeExtensionExact.ps1",
-      "sha1": "3dc792d658e1309b7193fafdd160df22e9a9a238"
+      "sha1": "e9d48e1039439a2786a7da24742c7dfa1e81122f"
     },
     {
       "path": "scripts/Resume-Agent.ps1",
