@@ -178,7 +178,7 @@ test('GitHub channel uses fixed API endpoints and never sends payloads to arbitr
   assert.equal(requests[1].options.redirect, 'error');
   assert.equal(requests[2].url, 'https://api.github.com/repos/ngocnhanvo/windows-ai-bridge/issues/comments/345');
   assert.equal(requests[2].options.method, 'PATCH');
-  assert.throws(()=>gh.replaceComment(0,'x'),/BAD_COMMENT_ID/);
+  await assert.rejects(()=>gh.replaceComment(0,'x'),/BAD_COMMENT_ID/);
 });
 
 
