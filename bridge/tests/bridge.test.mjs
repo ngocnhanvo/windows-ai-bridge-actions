@@ -93,6 +93,46 @@ test('untrusted users cannot submit commands; valid ping replies once', async ()
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test('issue command result replaces the exact command comment so callers can poll by comment id', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wab-inplace-'));
+  const replacements = [];
+  const posted = [];
+  const comment = { id: 55, user: { login: 'ngocnhanvo' }, body: formatCommand(cmd('ping-inplace1')) };
+  const channel = {
+    listComments: async () => [comment],
+    replaceComment: async (id, body) => { replacements.push({id,body}); return id; },
+    postComment: async body => { posted.push(body); return 99; }
+  };
+  try {
+    const result = await processOnce({ channel, config, directory: dir });
+    assert.equal(result.handled,1);
+    assert.equal(replacements.length,1);
+    assert.equal(replacements[0].id,55);
+    assert.equal(posted.length,0);
+    const parsed=parseResult(replacements[0].body);
+    assert.equal(parsed.id,'ping-inplace1');
+    assert.equal(parsed.replyTo,55);
+    assert.equal(parsed.result.message,'pong');
+  } finally { await rm(dir,{recursive:true,force:true}); }
+});
+
+test('in-place result failure falls back to a separate result comment', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wab-inplace-fallback-'));
+  const posted = [];
+  const comment = { id: 56, user: { login: 'ngocnhanvo' }, body: formatCommand(cmd('ping-inplace2')) };
+  const channel = {
+    listComments: async () => [comment],
+    replaceComment: async () => { throw Error('GITHUB_HTTP_403'); },
+    postComment: async body => { posted.push(body); return 100; }
+  };
+  try {
+    const result=await processOnce({channel,config,directory:dir});
+    assert.equal(result.handled,1);
+    assert.equal(posted.length,1);
+    assert.equal(parseResult(posted[0]).id,'ping-inplace2');
+  } finally { await rm(dir,{recursive:true,force:true}); }
+});
+
 test('executing journal entry after crash is never blindly replayed', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'wab-'));
   const posted = [];
@@ -131,10 +171,14 @@ test('GitHub channel uses fixed API endpoints and never sends payloads to arbitr
   const gh = new GitHubChannel({repo:'ngocnhanvo/windows-ai-bridge',issueNumber:1,token:'secret',fetchImpl,now:()=>now});
   assert.deepEqual(await gh.listComments(), []);
   assert.equal(await gh.postComment('test'),345);
-  assert.equal(requests.length, 2);
+  assert.equal(await gh.replaceComment(345,'result'),345);
+  assert.equal(requests.length, 3);
   assert.equal(requests[0].url, 'https://api.github.com/repos/ngocnhanvo/windows-ai-bridge/issues/1/comments?per_page=100&page=1&since='+encodeURIComponent('2026-12-03T07:44:00.000Z'));
   assert.equal(requests[1].options.method, 'POST');
   assert.equal(requests[1].options.redirect, 'error');
+  assert.equal(requests[2].url, 'https://api.github.com/repos/ngocnhanvo/windows-ai-bridge/issues/comments/345');
+  assert.equal(requests[2].options.method, 'PATCH');
+  assert.throws(()=>gh.replaceComment(0,'x'),/BAD_COMMENT_ID/);
 });
 
 
