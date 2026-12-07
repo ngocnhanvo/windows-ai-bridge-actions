@@ -155,7 +155,17 @@ export async function processOnce({ channel, config, directory, activeTabRelay, 
       await writeState(state, directory);
     }
     if (entry.phase === 'ready') {
-      await channel.postComment(formatResult(command, comment.id, entry.outcome.status, entry.outcome.result));
+      const resultBody = formatResult(command, comment.id, entry.outcome.status, entry.outcome.result);
+      if (typeof channel.replaceComment === 'function') {
+        try {
+          await channel.replaceComment(comment.id, resultBody);
+        } catch (error) {
+          logger('In-place result update failed for ' + comment.id + ': ' + String(error.message).replace(/[^A-Z0-9_ -]/gi, '').slice(0, 60));
+          await channel.postComment(resultBody);
+        }
+      } else {
+        await channel.postComment(resultBody);
+      }
       entry.phase = 'done';
       await writeState(state, directory);
       handled++;
