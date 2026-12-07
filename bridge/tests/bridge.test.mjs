@@ -50,11 +50,9 @@ test('agent relay restart is fixed-purpose and uses only the injected relay call
     { status: 'ok', result: { code: 'BROWSER_RELAY_RESTARTED', host: '127.0.0.1', port: 17761 } });
 });
 
-test('fixed AncoTrading export actions are strictly scoped', () => {
+test('foreground AncoTrading export action is disabled; Excel inspection helper remains fixed-purpose', () => {
   const open={...cmd('anco-export-open1','browser.ancotrading.export.open'),site:'http://localhost/ancotrading/'};
-  assert.deepEqual(parseCommand(formatCommand(open)),open);
-  assert.throws(()=>parseCommand(formatCommand({...open,site:'http://localhost/anco1/'})),/BAD_TARGET_SITE/);
-  assert.throws(()=>parseCommand(formatCommand({...open,value:'selector'})),/VALUE_NOT_APPLICABLE/);
+  assert.throws(()=>parseCommand(formatCommand(open)),/ACTION_NOT_ALLOWED/);
   const excel=cmd('anco-export-excel1','desktop.excel.open.latest-ancotrading-export');
   assert.deepEqual(parseCommand(formatCommand(excel)),excel);
   assert.throws(()=>parseCommand(formatCommand({...excel,workbookName:'x.xls'})),/EXCEL_TARGET_NOT_APPLICABLE/);
