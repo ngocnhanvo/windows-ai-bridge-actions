@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "398a53494efec9f3c18335f7a4c05881108d8b08",
-  "note": "Exact-comment mailbox; AncoTrading printmenu security is enforced by extension DOM revalidation, Agent normalizes unstable legacy label.",
+  "originCommit": "f2c7f281edf01584b938792a0ee040263c696f91",
+  "note": "Exact-comment mailbox; atomic Bridge rollout; exact extension reload helper restored and syntax-gated.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -82,7 +82,7 @@
     },
     {
       "path": "scripts/Reload-ChromeExtensionExact.ps1",
-      "sha1": "e9d48e1039439a2786a7da24742c7dfa1e81122f"
+      "sha1": "67d3f3ebe15cea6685eac22730f3da3b81a6df92"
     },
     {
       "path": "scripts/Resume-Agent.ps1",
