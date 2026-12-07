@@ -447,7 +447,7 @@ async function operateControls(task) {
   function isPrintToolbar(el) {
     if (!location.pathname.startsWith('/ancotrading/') ||
         !el.matches?.('td.ui-pg-button[title="Trích Xuất Dữ Liệu"]')) return false;
-    const pager = el.closest?.('[id$="-pager"]');
+    const pager = el.closest?.('#grid_ds_ctxkNV-pager, #grid_ds_po-pager, #grid_ds_hoadon-pager');
     return ['grid_ds_ctxkNV-pager','grid_ds_po-pager','grid_ds_hoadon-pager'].includes(pager?.id);
   }
   function isPrintChoice(el) {
@@ -719,7 +719,7 @@ async function operateControls(task) {
   function collect() {
     const printMenus=Array.from(document.querySelectorAll('td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
       .filter(el=>isPrintToolbar(el) && !el.classList?.contains?.('ui-state-disabled') &&
-        visible(el.closest?.('[id$="-pager"]')))
+        visible(el.closest?.('#grid_ds_ctxkNV-pager, #grid_ds_po-pager, #grid_ds_hoadon-pager')))
       .map(el=>({el,kind:'printmenu'}));
     const ordinaryBase=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],[role="menuitem"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],.div-left-mouse span.img_btnmacdinh[onclick][title],.div-left-mouse img.img_btnmacdinh[onclick][title]'))
       .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
