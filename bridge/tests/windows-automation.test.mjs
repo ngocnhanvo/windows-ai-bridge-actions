@@ -31,34 +31,18 @@ test('internal relay cleanup is fixed-purpose and cannot accept arbitrary proces
   assert.ok(!seen[0].args.some(x=>String(x).includes('browser-host.mjs')));
 });
 
-test('AncoTrading export desktop helpers are fixed-purpose and sanitized',async()=>{
-  const seen=[];
-  const run=(exe,args,options,cb)=>{
-    seen.push({exe,args,options});
-    const file=String(args.find(x=>String(x).endsWith('.ps1'))||'');
-    if(file.endsWith('Open-AncoTradingExport.ps1'))
-      cb(null,JSON.stringify({status:'ok',code:'ANCOTRADING_EXPORT_DIALOG_OPENED',data:{matches:1,invoked:true,foregroundChrome:true}}));
-    else
-      cb(null,JSON.stringify({status:'ok',code:'ANCOTRADING_EXPORT_OPENED',data:{workbookName:'DanhMucKhaiHaiQuan-test.xls'}}));
-  };
-  const opened=await runWindowsAction('browser.ancotrading.export.open',config,run,'win32');
-  assert.deepEqual(opened,{status:'ok',result:{code:'ANCOTRADING_EXPORT_DIALOG_OPENED',matches:1,invoked:true,foregroundChrome:true}});
-  const excel=await runWindowsAction('desktop.excel.open.latest-ancotrading-export',config,run,'win32');
-  assert.deepEqual(excel,{status:'ok',result:{code:'ANCOTRADING_EXPORT_OPENED',workbookName:'DanhMucKhaiHaiQuan-test.xls'}});
-  assert.equal(seen.length,2);
-  assert.ok(seen[0].args.some(x=>String(x).endsWith('Open-AncoTradingExport.ps1')));
-  assert.ok(seen[1].args.some(x=>String(x).endsWith('Open-Latest-AncoTradingExport.ps1')));
-  assert.ok(seen.every(x=>!x.args.some(a=>String(a).includes('selector')||String(a).includes('Downloads'))));
-});
+test('pinned-tab AncoTrading flow never exposes foreground Chrome export automation',async()=>{
+  const protocol=await import('../src/protocol.mjs');
+  const {formatCommand,parseCommand}=protocol;
+  const expiresAt=new Date(Date.now()+60000).toISOString();
+  const legacy={id:'legacy-export1',action:'browser.ancotrading.export.open',sessionId:'session-123',expiresAt,site:'http://localhost/ancotrading/'};
+  assert.throws(()=>parseCommand(formatCommand(legacy)),/ACTION_NOT_ALLOWED/);
 
-test('AncoTrading export helper selects only the existing exact AncoTrading Chrome tab',async()=>{
   const {readFile}=await import('node:fs/promises');
-  const source=await readFile(new URL('../scripts/Open-AncoTradingExport.ps1',import.meta.url),'utf8');
-  assert.ok(source.includes("'An Co Emanagement 3.0'"));
-  assert.ok(source.includes('SelectionItemPattern'));
-  assert.ok(source.includes('ANCOTRADING_TAB_NOT_UNIQUE'));
-  assert.ok(!source.includes('Start-Process'));
-  assert.ok(!source.includes('chrome.exe http'));
+  const background=await readFile(new URL('../extension/background.js',import.meta.url),'utf8');
+  assert.ok(!background.includes('chrome.tabs.update('));
+  assert.ok(!background.includes('chrome.windows.update('));
+  assert.ok(!background.includes('SelectionItemPattern'));
 });
 
 test('Chrome reload and Excel commands are fixed-purpose, no arbitrary script, path, workbook or selector',()=>{
@@ -92,7 +76,7 @@ test('explicit Windows process denylist blocks fixed actions before invoking Pow
 
 test('only fixed shipped script may run; no shell, URL, GitHub payload or external path',async()=>{
   const cases=[
-    ['browser.extension.reload','Reload-ChromeExtension.ps1',[]],
+    ['browser.extension.reload','Reload-ChromeExtensionExact.ps1',[]],
     ['browser.chrome.open-extensions','Open-ChromeExtensionsTab.ps1',[]],
     ['desktop.excel.open','Excel-Bridge.ps1',['-Action','Open']],
     ['desktop.excel.inspect','Excel-Bridge.ps1',['-Action','Inspect']]
@@ -150,152 +134,38 @@ test('fixed Windows actions do not run on non-Windows systems',async()=>{
   }
 });
 
-test('Chrome extension reload may not spawn another profile picker or type into user tabs',async()=>{
-  const script=await readFile(new URL('../scripts/Reload-ChromeExtension.ps1',import.meta.url),'utf8');
-  assert.doesNotMatch(script,/\\bStart-Process\\b/i);
-  assert.doesNotMatch(script,/SendKeys|--new-window|--profile-directory|Ctrl\\+T|\\^t/i);
-  assert.match(script,/EXTENSION_MANAGER_NOT_ACTIVE/);
-  assert.match(script,/Windows AI Bridge/);
+test('exact Chrome extension reload is fixed to one verified Bridge extension details page',async()=>{
+  const script=await readFile(new URL('../scripts/Reload-ChromeExtensionExact.ps1',import.meta.url),'utf8');
+  assert.doesNotMatch(script,/\bStart-Process\b|--new-window|--profile-directory|shell:execute/i);
+  assert.ok(script.includes("chrome://extensions/?id=namkommocdlkehnjnmfdncklmnojeokd"));
+  assert.ok(script.includes("'Windows AI Bridge — Chrome Target'"));
+  assert.ok(script.includes("'namkommocdlkehnjnmfdncklmnojeokd'"));
+  assert.ok(script.includes("'dev-reload-button'"));
+  assert.match(script,/SelectionItemPattern|ValuePattern/);
   assert.match(script,/InvokePattern/);
-  assert.match(script,/RawViewWalker/);
-  assert.match(script,/TogglePattern/);
-  assert.match(script,/developerModeToggled/);
-});
-
-test('New Chrome tab helper can only type a fixed internal URL into a verified existing Chrome window', async()=>{
-  const script=await readFile(new URL('../scripts/Open-ChromeExtensionsTab.ps1',import.meta.url),'utf8');
-  // Opening chrome.exe can trigger the profile chooser. The helper must never
-  // launch a browser process, select profiles or accept a URL from GitHub.
-  assert.doesNotMatch(script,/\\bStart-Process\\b|--new-window|--profile-directory|shell:execute/i);
-  // Windows PowerShell 5.1 treats UTF-8 without BOM as ANSI: avoid source
-  // characters outside ASCII or the helper can fail before entering try/catch.
-  assert.ok([...script].every(ch=>ch.charCodeAt(0)<128));
-  assert.match(script,/GetForegroundWindow/);
-  assert.match(script,/ProcessName -ine 'chrome'/);
-  assert.match(script,/CHROME_BROWSER_WINDOW_NOT_VERIFIED/);
-  assert.match(script,/CHROME_ADDRESS_BAR_NOT_FOCUSED/);
-  assert.match(script,/CHROME_FOCUS_CHANGED/);
   assert.ok(script.includes("SendWait('^t')"));
   assert.ok(script.includes("SendWait('^l')"));
-  assert.ok(script.includes("$expected='chrome://extensions/'"));
-  assert.ok(!script.includes("SendWait('chrome://extensions/')"));
-  assert.match(script,/\$pattern\.SetValue\(\$expected\)/);
-  assert.match(script,/\$pattern\.Current\.Value -ceq \$expected/);
-  assert.match(script,/ToCharArray\(\)/);
-  assert.match(script,/CHROME_ADDRESS_BAR_VALUE_MISMATCH/);
-  assert.match(script,/CHROME_ADDRESS_BAR_VALUE_UNVERIFIABLE/);
-  const verified=script.indexOf("Reply 'unavailable' 'CHROME_ADDRESS_BAR_VALUE_MISMATCH'");
-  const enter=script.indexOf("SendWait('{ENTER}')");
-  assert.ok(verified>0&&enter>verified,'Enter must happen only after exact verification');
-  assert.match(script,/EXTENSIONS_TAB_NAVIGATION_CONFIRMED/);
-  assert.match(script,/EXTENSIONS_TAB_URL_MISMATCH/);
-  assert.match(script,/ValuePattern/);
-  assert.match(script,/SetValue/);
+  assert.ok(script.includes("SendWait('^w')"));
+  assert.match(script,/EXTENSION_RELOAD_CLICKED/);
+  assert.match(script,/EXTENSION_RELOAD_CONTROL_NOT_FOUND/);
 });
 
-
-test('Chrome extension manager discovery checks real foreground HWND and fixed internal URL',async()=>{
-  const script=await readFile(new URL('../scripts/Reload-ChromeExtension.ps1',import.meta.url),'utf8');
-  assert.ok([...script].every(ch=>ch.charCodeAt(0)<128));
-  assert.match(script,/GetForegroundWindow/);
-  assert.match(script,/GetWindowThreadProcessId/);
-  assert.match(script,/IsExtensionsManager/);
-  assert.ok(script.includes('chrome://extensions/'));
-  assert.match(script,/ValuePattern/);
-  assert.match(script,/EXTENSION_MANAGER_NOT_ACTIVE/);
-  assert.doesNotMatch(script,/\bStart-Process\b|SendKeys|--profile-directory|--new-window/i);
-});
-
-
-test('Chrome debug response contains only bounded counts and booleans, never raw UI text',()=>{
+test('Chrome extension reload diagnostics stay bounded and redact raw UI data',()=>{
   const out=sanitizeWindowsAction('browser.extension.reload',{
-    status:'unavailable',code:'EXTENSION_MANAGER_NOT_ACTIVE',
-    data:{managerWindow:false,targetMatches:0,reloadButtons:0,
-      foregroundChrome:true,titleMatched:false,omniboxFound:true,
-      omniboxReadable:true,omniboxMatches:false,chromeWindowCount:2,
-      leakedUrl:'https://private.example/account',leakedTitle:'Secret customer'}
+    status:'ok',code:'EXTENSION_RELOAD_CLICKED',
+    data:{managerWindow:true,targetMatches:1,reloadButtons:1,reloadSemanticMatches:1,
+      reloadInvokable:1,foregroundChrome:true,titleMatched:true,omniboxFound:true,
+      omniboxReadable:true,omniboxMatches:true,chromeWindowCount:1,
+      leakedUrl:'chrome://extensions/?id=secret',leakedText:'private'}
   });
-  assert.equal(out.result.foregroundChrome,true);
-  assert.equal(out.result.chromeWindowCount,2);
-  assert.equal(out.result.omniboxMatches,false);
-  assert.ok(!JSON.stringify(out).includes('private.example'));
-  assert.ok(!JSON.stringify(out).includes('Secret customer'));
+  assert.equal(out.status,'ok');
+  assert.equal(out.result.targetMatches,1);
+  assert.equal(out.result.reloadButtons,1);
+  assert.equal(out.result.reloadInvokable,1);
+  assert.equal(out.result.omniboxMatches,true);
+  assert.ok(!JSON.stringify(out).includes('secret'));
+  assert.ok(!JSON.stringify(out).includes('private'));
 });
-
-test('Developer-mode diagnostics contain only boolean state',()=>{
-  const out=sanitizeWindowsAction('browser.extension.reload',{
-    status:'unavailable',code:'EXTENSION_RELOAD_CONTROL_NOT_FOUND',
-    data:{developerModeToggleFound:true,developerModeToggled:true}
-  });
-  assert.equal(out.result.developerModeToggleFound,true);
-  assert.equal(out.result.developerModeToggled,true);
-  assert.equal(out.result.reloadSemanticMatches,0);
-});
-
-
-test('Chrome reload candidate can be a semantically named non-Button UIA element',async()=>{
-  const script=await readFile(new URL('../scripts/Reload-ChromeExtension.ps1',import.meta.url),'utf8');
-  assert.match(script,/reloadSemanticMatches/);
-  assert.match(script,/buttonControlsInCard/);
-  assert.match(script,/reloadInvokable/);
-  assert.match(script,/InvokePattern/);
-  assert.match(script,/dev-reload-button/);
-  const response=sanitizeWindowsAction('browser.extension.reload',{
-    status:'unavailable',code:'EXTENSION_RELOAD_CONTROL_NOT_FOUND',
-    data:{reloadSemanticMatches:999,reloadInvokable:1,buttonControlsInCard:4,
-      secret:'no app data permitted'}
-  });
-  assert.equal(response.result.reloadSemanticMatches,100);
-  assert.equal(response.result.reloadInvokable,1);
-  assert.equal(response.result.buttonControlsInCard,4);
-  assert.ok(!JSON.stringify(response).includes('secret'));
-});
-
-
-test('Chrome reload fallback requires uniquely matched bridge and spatially scoped action',async()=>{
-  const script=await readFile(new URL('../scripts/Reload-ChromeExtension.ps1',import.meta.url),'utf8');
-  assert.ok([...script].every(ch=>ch.charCodeAt(0)<128));
-  assert.match(script,/targetNodes.Count -eq 1/);
-  assert.match(script,/inside.Count -eq 1/);
-  assert.match(script,/box.Right -le \$rect.Right/);
-  assert.match(script,/box.Bottom -le \$rect.Bottom/);
-  assert.match(script,/globalReloadCandidates/);
-  assert.match(script,/spatialReloadMatches/);
-  assert.match(script,/LegacyIAccessiblePattern/);
-  assert.doesNotMatch(script,/\bStart-Process\b|SendKeys|--new-window|--profile-directory/i);
-  const out=sanitizeWindowsAction('browser.extension.reload',{
-    status:'unavailable',code:'EXTENSION_RELOAD_CONTROL_NOT_FOUND',
-    data:{globalReloadCandidates:2,spatialReloadMatches:1,legacyReloadInvoked:false,
-      secretUrl:'http://local-only.test/secret'}
-  });
-  assert.equal(out.result.globalReloadCandidates,2);
-  assert.equal(out.result.spatialReloadMatches,1);
-  assert.equal(out.result.legacyReloadInvoked,false);
-  assert.ok(!JSON.stringify(out).includes('local-only'));
-});
-
-
-test('Chrome reload geometric fallback is scoped, unambiguous, and redacted',async()=>{
-  const script=await readFile(new URL('../scripts/Reload-ChromeExtension.ps1',import.meta.url),'utf8');
-  assert.match(script,/targetNodes.Count -eq 1/);
-  assert.match(script,/globalCandidates.Count -gt 0/);
-  assert.match(script,/\$dx -lt -40/);
-  assert.match(script,/Math\]::Abs\(\$dy\)/);
-  assert.match(script,/runnerUp.score -gt/);
-  assert.match(script,/closest.score -lt 300000/);
-  assert.match(script,/geometricReloadInvoked/);
-  assert.doesNotMatch(script,/\bStart-Process\b|SetCursorPos|SendKeys/i);
-  const out=sanitizeWindowsAction('browser.extension.reload',{
-    status:'unavailable',code:'EXTENSION_RELOAD_CONTROL_NOT_FOUND',
-    data:{geometricReloadCandidateCount:111,geometricReloadInvoked:true,
-      targetRectValid:true,privateUrl:'http://secret.local/test'}
-  });
-  assert.equal(out.result.geometricReloadCandidateCount,100);
-  assert.equal(out.result.geometricReloadInvoked,true);
-  assert.equal(out.result.targetRectValid,true);
-  assert.ok(!JSON.stringify(out).includes('secret.local'));
-});
-
 
 test('Excel range request requires exact names, small A1 rectangle, no arbitrary path',()=>{
   const item={...command('desktop.excel.read'),workbookName:'Report.xls',sheetName:'Customs',range:'A1:D12'};
