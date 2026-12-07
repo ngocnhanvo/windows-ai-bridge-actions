@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "5b902327a0b07cbffa456970d47d39a13aa044cd",
-  "note": "Component-aware installer; extension-only changes do not restart Agent; temporary chrome://extensions tabs are re-verified and closed after reload",
+  "originCommit": "36d5d248449220c6df359181c59269f75d90c0ee",
+  "note": "Safe browser relay restart action; fixed-purpose restart of the Agent-owned loopback relay only; no shell, path, process or Scheduled Task parameters.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -114,7 +114,7 @@
     },
     {
       "path": "src/agent.mjs",
-      "sha1": "362a9f7a4ac88c07b91316de346e4bbc47324ea1"
+      "sha1": "4c2c98cf148bb52f0ead75babefa73c7cbb21ccf"
     },
     {
       "path": "src/anco1-transfer.mjs",
@@ -150,7 +150,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "7a99df7625296fb245d3920a1abb68a63576ff1c"
+      "sha1": "cd48a2d8684d91b95ba83c559e885fb45a1cd19e"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -166,7 +166,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "b9b889be089394f052f37f52c463ffcd50880abc"
+      "sha1": "b384609e02efee4804dbbc12dff3359a0b95eb52"
     },
     {
       "path": "src/public-tools.mjs",
@@ -210,7 +210,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "fe0fcaed12807830739d9b5e607896047684d1df"
+      "sha1": "0d51e64d530e2bda73b6aee5f924b7175e3b34a7"
     },
     {
       "path": "tests/browser-controls.test.mjs",
