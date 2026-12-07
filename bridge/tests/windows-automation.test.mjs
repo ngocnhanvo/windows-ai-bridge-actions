@@ -16,6 +16,21 @@ const command=action=>({
   action,expiresAt:new Date(Date.now()+120000).toISOString()
 });
 
+test('internal relay cleanup is fixed-purpose and cannot accept arbitrary process or path',async()=>{
+  const seen=[];
+  const run=(exe,args,options,cb)=>{
+    seen.push({exe,args,options});
+    cb(null,JSON.stringify({status:'ok',code:'LEGACY_BROWSER_HOST_CLEANED',data:{stopped:1}}));
+  };
+  const result=await runWindowsAction('agent.relay.cleanup',config,run,'win32');
+  assert.deepEqual(result,{status:'ok',result:{code:'LEGACY_BROWSER_HOST_CLEANED'}});
+  assert.equal(seen.length,1);
+  assert.equal(seen[0].exe,'powershell.exe');
+  assert.ok(seen[0].args.includes('Cleanup-LegacyBrowserHost.ps1'));
+  assert.ok(!seen[0].args.some(x=>String(x).includes('processName')));
+  assert.ok(!seen[0].args.some(x=>String(x).includes('browser-host.mjs')));
+});
+
 test('Chrome reload and Excel commands are fixed-purpose, no arbitrary script, path, workbook or selector',()=>{
   for(const action of ['browser.extension.reload','browser.chrome.open-extensions','desktop.excel.open','desktop.excel.inspect']){
     const item=command(action);
