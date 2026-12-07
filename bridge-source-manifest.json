@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "11fa43eaf6e4a81761208385b2bae6bb258c0e38",
+  "originCommit": "79b2fe3780428e506c5f0268691fe5a5ae76d647",
   "note": "Exact-comment Issue mailbox: Agent replaces the command comment with WAB_RESULT_V1 so callers can poll one known comment ID; separate result comment remains fallback.",
   "files": [
     {
@@ -226,7 +226,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "b7df0984d8eb80a78e21e3028cbb0342f269c5ad"
+      "sha1": "273b6be2bc7e7600a815c8794894f22631ad5954"
     },
     {
       "path": "tests/browser-controls.test.mjs",
