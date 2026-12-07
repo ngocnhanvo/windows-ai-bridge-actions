@@ -51,6 +51,16 @@ test('AncoTrading export desktop helpers are fixed-purpose and sanitized',async(
   assert.ok(seen.every(x=>!x.args.some(a=>String(a).includes('selector')||String(a).includes('Downloads'))));
 });
 
+test('AncoTrading export helper selects only the existing exact AncoTrading Chrome tab',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const source=await readFile(new URL('../scripts/Open-AncoTradingExport.ps1',import.meta.url),'utf8');
+  assert.ok(source.includes("'An Co Emanagement 3.0'"));
+  assert.ok(source.includes('SelectionItemPattern'));
+  assert.ok(source.includes('ANCOTRADING_TAB_NOT_UNIQUE'));
+  assert.ok(!source.includes('Start-Process'));
+  assert.ok(!source.includes('chrome.exe http'));
+});
+
 test('Chrome reload and Excel commands are fixed-purpose, no arbitrary script, path, workbook or selector',()=>{
   for(const action of ['browser.extension.reload','browser.chrome.open-extensions','desktop.excel.open','desktop.excel.inspect']){
     const item=command(action);
