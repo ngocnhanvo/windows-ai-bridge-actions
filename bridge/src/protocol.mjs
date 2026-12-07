@@ -9,7 +9,7 @@ const SAFE_CONTROL = /^c(?:[0-9]|[1-4][0-9])$/;
 const SAFE_PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const SAFE_TOOL = /^[a-z][a-z0-9-]{2,31}$/;
 const TRANSFER_ACTIONS = new Set(['browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect']);
-const ACTIONS = new Set([...TRANSFER_ACTIONS,'ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.menu.open', 'browser.click', 'browser.fill', 'browser.unit.read', 'browser.grid.schema', 'browser.grid.read', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
+const ACTIONS = new Set([...TRANSFER_ACTIONS,'ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'agent.relay.restart', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.menu.open', 'browser.click', 'browser.fill', 'browser.unit.read', 'browser.grid.schema', 'browser.grid.read', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
 const MAX_TTL_MS = 15 * 60 * 1000;
 export function parseExcelRange(value) {
   if (typeof value !== 'string' || value.length > 25) throw new Error('BAD_EXCEL_RANGE');
