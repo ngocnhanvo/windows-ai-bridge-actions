@@ -57,6 +57,38 @@ public static class WabAncoExportForeground {
     exit 0
   }
 
+  # Chrome UIA exposes page controls only for the selected tab. The Bridge's
+  # pinned AncoTrading tab may be open but not foreground, so select ONLY the
+  # exact known AncoTrading tab title. Never create a tab or navigate a URL.
+  $tabItems=$root.FindAll(
+    [System.Windows.Automation.TreeScope]::Descendants,
+    [System.Windows.Automation.PropertyCondition]::new(
+      [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+      [System.Windows.Automation.ControlType]::TabItem))
+  $ancoTabs=@()
+  foreach($tab in $tabItems){
+    try{
+      if(([string]$tab.Current.Name).Trim() -ceq 'An Co Emanagement 3.0'){
+        $ancoTabs+=,$tab
+      }
+    }catch{}
+  }
+  if($ancoTabs.Count -ne 1){
+    Result 'unavailable' 'ANCOTRADING_TAB_NOT_UNIQUE' $ancoTabs.Count $false
+    exit 0
+  }
+
+  $selection=$null
+  if(-not $ancoTabs[0].TryGetCurrentPattern(
+      [System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$selection)){
+    Result 'unavailable' 'ANCOTRADING_TAB_NOT_SELECTABLE' 1 $false
+    exit 0
+  }
+  if(-not $selection.Current.IsSelected){
+    $selection.Select()
+    Start-Sleep -Milliseconds 500
+  }
+
   $all=$root.FindAll(
     [System.Windows.Automation.TreeScope]::Descendants,
     [System.Windows.Automation.Condition]::TrueCondition)
