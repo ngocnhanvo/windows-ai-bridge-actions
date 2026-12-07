@@ -11,12 +11,12 @@ import { readFile } from 'node:fs/promises';
 import { localTransferGuard } from './anco1-transfer.mjs';
 import { isSiteDenied } from './active-tab-policy.mjs';
 
-export async function execute(command, config, { activeTabRelay } = {}) {
+export async function execute(command, config, { activeTabRelay, restartRelay } = {}) {
   const stale = checkFresh(command);
   if (stale) return { status: 'denied', result: { code: stale } };
   if (command.action === 'ping') return { status: 'ok', result: { message: 'pong', protocol: 1 } };
   if (command.action === 'capabilities') return { status: 'ok',
-    result: { protocol: 1, mode: 'scoped-browser-controls', approvedPublicTools: approvedToolNames(), actions: ['ping', 'capabilities', 'agent.status', 'tool.install', 'tool.status', 'desktop.block', 'desktop.unblock', 'browser.site.block', 'browser.site.unblock', ...(config.browserBridge?.enabled !== false ? ['browser.active','browser.controls','browser.menu.open','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read','browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect','browser.setup','browser.bridge.status','browser.extension.reload','browser.chrome.open-extensions'] : []), ...(config.updates?.enabled ? ['agent.update'] : []), ...(config.browser.enabled ? ['browser.observe', ...(Object.values(config.browser.apps).some(app => app.exposeUiLabels) ? ['browser.inspect'] : [])] : []), ...(config.desktop?.enabled ? ['desktop.active','desktop.excel.open','desktop.excel.inspect','desktop.excel.read','desktop.excel.selftest'] : [])],
+    result: { protocol: 1, mode: 'scoped-browser-controls', approvedPublicTools: approvedToolNames(), actions: ['ping', 'capabilities', 'agent.status', 'agent.relay.restart', 'tool.install', 'tool.status', 'desktop.block', 'desktop.unblock', 'browser.site.block', 'browser.site.unblock', ...(config.browserBridge?.enabled !== false ? ['browser.active','browser.controls','browser.menu.open','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read','browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect','browser.setup','browser.bridge.status','browser.extension.reload','browser.chrome.open-extensions'] : []), ...(config.updates?.enabled ? ['agent.update'] : []), ...(config.browser.enabled ? ['browser.observe', ...(Object.values(config.browser.apps).some(app => app.exposeUiLabels) ? ['browser.inspect'] : [])] : []), ...(config.desktop?.enabled ? ['desktop.active','desktop.excel.open','desktop.excel.inspect','desktop.excel.read','desktop.excel.selftest'] : [])],
       apps: config.browser.enabled ? Object.keys(config.browser.apps) : [] } };
   if (command.action === 'agent.status') {
     const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -35,6 +35,13 @@ export async function execute(command, config, { activeTabRelay } = {}) {
       code: 'UPDATE_QUEUED',
       note: 'Supervised launcher checks trusted main branch and tests before restarting'
     } };
+  }
+  if (command.action === 'agent.relay.restart') {
+    if (config.browserBridge?.enabled === false)
+      return { status: 'denied', result: { code: 'BROWSER_BRIDGE_DISABLED' } };
+    if (typeof restartRelay !== 'function')
+      return { status: 'unavailable', result: { code: 'BROWSER_RELAY_RESTART_UNAVAILABLE' } };
+    return restartRelay();
   }
   // Public CI artifacts are reviewed/pinned in private Bridge source. Install only
   // deposits the exact verified file; it never executes a downloaded tool.
@@ -85,7 +92,7 @@ export async function execute(command, config, { activeTabRelay } = {}) {
 }
 
 // An executing command is never replayed blindly after process restart.
-export async function processOnce({ channel, config, directory, activeTabRelay, logger = () => {} }) {
+export async function processOnce({ channel, config, directory, activeTabRelay, restartRelay, logger = () => {} }) {
   if (await isStopped(directory)) return { stopped: true, handled: 0 };
   const comments = await channel.listComments();
   const responded = new Set(comments.filter(c =>
@@ -125,7 +132,7 @@ export async function processOnce({ channel, config, directory, activeTabRelay, 
         entry = { phase: 'executing', id: command.id };
         state.commands[key] = entry;
         await writeState(state, directory);
-        try { entry.outcome = await execute(command, config, { activeTabRelay }); }
+        try { entry.outcome = await execute(command, config, { activeTabRelay, restartRelay }); }
         catch { entry.outcome = { status: 'error', result: { code: 'EXECUTION_FAILED' } }; }
         entry.phase = 'ready';
       }
