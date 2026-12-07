@@ -52,4 +52,10 @@ export class GitHubChannel {
     const { data } = await this.request('POST', '/issues/' + this.issueNumber + '/comments', { body });
     return data.id;
   }
+
+  async replaceComment(commentId, body) {
+    if (!Number.isSafeInteger(commentId) || commentId <= 0) throw new Error('BAD_COMMENT_ID');
+    const { data } = await this.request('PATCH', '/issues/comments/' + commentId, { body });
+    return data.id;
+  }
 }
