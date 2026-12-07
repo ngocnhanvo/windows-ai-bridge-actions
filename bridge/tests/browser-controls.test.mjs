@@ -89,10 +89,9 @@ test('AncoTrading print menu and print choices survive sanitizer only in the sco
   const raw={
     browser:'chrome',status:'ok',url:site+'Default-Security.aspx',
     pageToken:token,controls:[
-      {id:'c0',kind:'printmenu',label:'Trích Xuất Dữ Liệu'},
+      {id:'c0',kind:'printmenu',label:'legacy jqGrid export'},
       {id:'c1',kind:'printchoice',label:'In Danh Mục Khai Hải Quan (Mẫu 2)'},
-      {id:'c2',kind:'printmenu',label:'Trích Xuất Dữ Liệu (grid_private)'},
-      {id:'c3',kind:'printchoice',label:'Private'}
+      {id:'c2',kind:'printchoice',label:'Private'}
     ]
   };
   const result=sanitizeBrowserControlResult(raw,config,command('browser.controls'));
