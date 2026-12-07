@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "6562ba1cabf90bf293664cfdae76b8b6f67b2c0b",
-  "note": "Reviewed AncoTrading export toolbar fix for nested jqGrid pager wrappers; safe allowlisted print toolbar/dialog controls only.",
+  "originCommit": "11c48bef20c5090408b233a04ce6b43529f918ea",
+  "note": "Fixed-purpose AncoTrading UI export opener and latest export Excel opener; exact site/action scope only, no arbitrary selector or path.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -69,8 +69,16 @@
       "sha1": "2cd224601b65495ee03e48143584ea1a2724fc48"
     },
     {
+      "path": "scripts/Open-AncoTradingExport.ps1",
+      "sha1": "cbdc36287e0cbe0a5ef8936706b38a9a09b3000e"
+    },
+    {
       "path": "scripts/Open-ChromeExtensionsTab.ps1",
       "sha1": "928177d49a12a8b5315fb574ce85e175b9de554a"
+    },
+    {
+      "path": "scripts/Open-Latest-AncoTradingExport.ps1",
+      "sha1": "cc5cafab2c6c6f9a4e633039c0ed78f3019e4e40"
     },
     {
       "path": "scripts/Reload-ChromeExtension.ps1",
@@ -158,7 +166,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "cd48a2d8684d91b95ba83c559e885fb45a1cd19e"
+      "sha1": "86e1d9b7a30975e1ce9f150b78d6eeb9bb59a167"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -174,7 +182,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "b384609e02efee4804dbbc12dff3359a0b95eb52"
+      "sha1": "016e651e82b607189f8678aef72aaf313a7aa176"
     },
     {
       "path": "src/public-tools.mjs",
@@ -194,7 +202,7 @@
     },
     {
       "path": "src/windows-automation.mjs",
-      "sha1": "52aadff4645917a12bf6084d545eef1673eeb941"
+      "sha1": "c55442a375a54af751b12904ab1039d8a52b87ad"
     },
     {
       "path": "test/public-tools.test.mjs",
@@ -218,7 +226,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "0d51e64d530e2bda73b6aee5f924b7175e3b34a7"
+      "sha1": "560847c6a8a558f424dea6bf0db54b7eeae51735"
     },
     {
       "path": "tests/browser-controls.test.mjs",
@@ -266,7 +274,7 @@
     },
     {
       "path": "tests/windows-automation.test.mjs",
-      "sha1": "ff20e5c759d312edb0698fea597fdd78650e27c1"
+      "sha1": "470e60150cb9b1dff800243f2f1e16185e515014"
     }
   ]
 }
