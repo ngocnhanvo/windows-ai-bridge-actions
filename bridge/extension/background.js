@@ -718,7 +718,7 @@ async function operateControls(task) {
   }
   function collect() {
     const printMenus=Array.from(document.querySelectorAll('td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
-      .filter(el=>isPrintToolbar(el) && !el.classList.contains('ui-state-disabled') &&
+      .filter(el=>isPrintToolbar(el) && !el.classList?.contains?.('ui-state-disabled') &&
         visible(el.closest?.('[id$="-pager"]')))
       .map(el=>({el,kind:'printmenu'}));
     const ordinaryBase=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],[role="menuitem"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],.div-left-mouse span.img_btnmacdinh[onclick][title],.div-left-mouse img.img_btnmacdinh[onclick][title]'))
