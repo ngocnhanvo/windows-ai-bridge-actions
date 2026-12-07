@@ -102,4 +102,5 @@ test('Chrome reload helper recognizes the current Windows AI Bridge extension na
   assert.match(ps,/Windows AI Bridge/);
   assert.match(ps,/Chrome Target/);
   assert.match(ps,/IsTargetExtensionName/);
+  assert.match(ps,/namkommocdlkehnjnmfdncklmnojeokd/);
 });
