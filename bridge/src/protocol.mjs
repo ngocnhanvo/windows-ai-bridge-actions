@@ -9,7 +9,7 @@ const SAFE_CONTROL = /^c(?:[0-9]|[1-4][0-9])$/;
 const SAFE_PAGE_TOKEN = /^[a-f0-9]{24}$/;
 const SAFE_TOOL = /^[a-z][a-z0-9-]{2,31}$/;
 const TRANSFER_ACTIONS = new Set(['browser.anco1.transfer.status','browser.anco1.transfer.confirm','browser.anco1.transfer.prepare','browser.anco1.transfer.effect']);
-const ACTIONS = new Set([...TRANSFER_ACTIONS,'ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'agent.relay.restart', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.controls', 'browser.menu.open', 'browser.click', 'browser.fill', 'browser.unit.read', 'browser.grid.schema', 'browser.grid.read', 'desktop.excel.open', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
+const ACTIONS = new Set([...TRANSFER_ACTIONS,'ping', 'capabilities', 'browser.observe', 'browser.inspect', 'desktop.active', 'agent.update', 'agent.status', 'agent.relay.restart', 'desktop.block', 'desktop.unblock', 'browser.active', 'browser.setup', 'browser.site.block', 'browser.site.unblock', 'browser.bridge.status', 'browser.extension.reload', 'browser.chrome.open-extensions', 'browser.ancotrading.export.open', 'browser.controls', 'browser.menu.open', 'browser.click', 'browser.fill', 'browser.unit.read', 'browser.grid.schema', 'browser.grid.read', 'desktop.excel.open', 'desktop.excel.open.latest-ancotrading-export', 'desktop.excel.inspect', 'desktop.excel.read', 'desktop.excel.selftest', 'tool.install', 'tool.status']);
 const MAX_TTL_MS = 15 * 60 * 1000;
 export function parseExcelRange(value) {
   if (typeof value !== 'string' || value.length > 25) throw new Error('BAD_EXCEL_RANGE');
@@ -57,7 +57,7 @@ export function parseCommand(body) {
   } else if (Object.hasOwn(command,'documentNumber')) throw new Error('TRANSFER_FIELDS_NOT_APPLICABLE');
   if (command.action === 'browser.site.block' || command.action === 'browser.site.unblock') {
     if (!SAFE_SITE.test(command.site ?? '')) throw new Error('BAD_SITE_PATTERN');
-  } else if (TRANSFER_ACTIONS.has(command.action) || ['browser.active','browser.controls','browser.menu.open','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command.action)) {
+  } else if (TRANSFER_ACTIONS.has(command.action) || ['browser.active','browser.ancotrading.export.open','browser.controls','browser.menu.open','browser.click','browser.fill','browser.unit.read','browser.grid.schema','browser.grid.read'].includes(command.action)) {
     // Optional target filter: the user can name AncoTrading without registering
     // every future app. Without a matching tab, read nothing else.
     if (command.action !== 'browser.active' && !Object.hasOwn(command,'site')) throw new Error('SITE_REQUIRED');
@@ -74,6 +74,8 @@ export function parseCommand(body) {
   // Generic UI inspection is scoped by the exact pinned site supplied in project context.
   // Only explicitly business-specific actions keep project-specific restrictions.
   if(command.action==='browser.unit.read' && command.site!=='http://localhost/anco1/')
+    throw new Error('BAD_TARGET_SITE');
+  if(command.action==='browser.ancotrading.export.open' && command.site!=='http://localhost/ancotrading/')
     throw new Error('BAD_TARGET_SITE');
   if(command.action==='browser.menu.open') {
     if(typeof command.menuLabel!=='string'||command.menuLabel.length<1||command.menuLabel.length>96||
