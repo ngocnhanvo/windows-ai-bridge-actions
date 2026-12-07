@@ -50,6 +50,16 @@ test('agent relay restart is fixed-purpose and uses only the injected relay call
     { status: 'ok', result: { code: 'BROWSER_RELAY_RESTARTED', host: '127.0.0.1', port: 17761 } });
 });
 
+test('fixed AncoTrading export actions are strictly scoped', () => {
+  const open={...cmd('anco-export-open1','browser.ancotrading.export.open'),site:'http://localhost/ancotrading/'};
+  assert.deepEqual(parseCommand(formatCommand(open)),open);
+  assert.throws(()=>parseCommand(formatCommand({...open,site:'http://localhost/anco1/'})),/BAD_TARGET_SITE/);
+  assert.throws(()=>parseCommand(formatCommand({...open,value:'selector'})),/VALUE_NOT_APPLICABLE/);
+  const excel=cmd('anco-export-excel1','desktop.excel.open.latest-ancotrading-export');
+  assert.deepEqual(parseCommand(formatCommand(excel)),excel);
+  assert.throws(()=>parseCommand(formatCommand({...excel,workbookName:'x.xls'})),/EXCEL_TARGET_NOT_APPLICABLE/);
+});
+
 test('expiry and 15 minute maximum lifespan are enforced', () => {
   assert.equal(checkFresh({ expiresAt: new Date(Date.now()-1000).toISOString() }), 'EXPIRED');
   assert.equal(checkFresh({ expiresAt: new Date(Date.now()+3600000).toISOString() }), 'TTL_TOO_LONG');
