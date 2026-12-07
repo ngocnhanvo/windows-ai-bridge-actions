@@ -68,15 +68,24 @@ export function sanitizeBrowserControlResult(raw, config, command) {
         (url.origin==='http://localhost' && url.pathname.toLowerCase().startsWith('/ancotrading/') &&
          site.pathname.toLowerCase()==='/ancotrading/' &&
          (item.kind==='printmenu'
-           ? /^Trích Xuất Dữ Liệu \((?:grid_ds_ctxkNV|grid_ds_po|grid_ds_hoadon)\)$/.test(item.label)
-           : /^In .{1,80}$/.test(item.label)))) &&
+           ? /^Trích Xuất Dữ Liệu(?: \([^\r\n]{1,80}\))?$/.test(item.label)
+           : new Set([
+             'In Sale Contract','In Packing List','In Invoice','In Tờ Khai Hải Quan',
+             'In Danh Mục Khai Hải Quan (Mẫu 1)','In mẫu payment request',
+             'In Danh Mục Khai Hải Quan (Mẫu 2)','In Mẫu BL',
+             'In Danh Mục Khai Hải Quan (HScode)','In Shipping Details',
+             'In BOOK CONTAINER','In HỢP ĐỒNG ỦY THÁC XUẤT KHẨU'
+           ]).has(item.label)))) &&
       (!['gridpage','gridpager'].includes(item.kind) ||
         (url.origin==='http://localhost' && url.pathname.toLowerCase()==='/anco1/mainpage.aspx' &&
          site.pathname.toLowerCase()==='/anco1/' &&
          (item.kind==='gridpage'
            ? /^gridMD_00_(?:DVTJQGS|DSDHJQGS) page \d{1,7}\/\d{1,7}$/.test(item.label)
            : /^gridMD_00_(?:DVTJQGS|DSDHJQGS) (?:first|prev|next|last) \d{1,7}\/\d{1,7}$/.test(item.label))))
-    ).map(item=>({id:item.id,kind:item.kind,label:sanitizeUiLabel(item.label)}));
+    ).map(item=>({
+      id:item.id,kind:item.kind,
+      label:item.kind==='printmenu'?'Trích Xuất Dữ Liệu':sanitizeUiLabel(item.label)
+    }));
     return {status:'ok',result:{
       browser:raw.browser,origin:url.origin,path,pageToken:raw.pageToken,controls,
       note:'Control labels only, no input values or passwords; IDs are valid for this exact page snapshot'
