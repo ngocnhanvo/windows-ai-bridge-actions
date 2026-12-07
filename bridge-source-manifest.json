@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "36d5d248449220c6df359181c59269f75d90c0ee",
-  "note": "Safe browser relay restart action; fixed-purpose restart of the Agent-owned loopback relay only; no shell, path, process or Scheduled Task parameters.",
+  "originCommit": "4b7bd72d5eb50cb078b7ed331165e19d4eb3281c",
+  "note": "Safe browser relay restart with fixed-purpose cleanup of the retired standalone Browser Host only; no arbitrary shell, path, process or Scheduled Task input.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -31,6 +31,14 @@
     {
       "path": "scripts/Apply-SelfUpdate.ps1",
       "sha1": "692b340a00d86c716481a30f580f49eb47920d73"
+    },
+    {
+      "path": "scripts/Cleanup-LegacyBrowserHost.ps1",
+      "sha1": "2b619e12c579babf609bbce2f4b9d599ea1babe9"
+    },
+    {
+      "path": "scripts/Close-ChromeExtensionsTab.ps1",
+      "sha1": "c5059ab5572947c6855c3262fc6a9276bdb4dec6"
     },
     {
       "path": "scripts/Ensure-Local-BrowserHost.ps1",
@@ -114,7 +122,7 @@
     },
     {
       "path": "src/agent.mjs",
-      "sha1": "4c2c98cf148bb52f0ead75babefa73c7cbb21ccf"
+      "sha1": "d8611e7b00d3638fbaf4b4d3068d83e80331b889"
     },
     {
       "path": "src/anco1-transfer.mjs",
@@ -186,7 +194,7 @@
     },
     {
       "path": "src/windows-automation.mjs",
-      "sha1": "65337de5c75654c0413a25ffc45e7a808ad56cb8"
+      "sha1": "52aadff4645917a12bf6084d545eef1673eeb941"
     },
     {
       "path": "test/public-tools.test.mjs",
@@ -258,11 +266,7 @@
     },
     {
       "path": "tests/windows-automation.test.mjs",
-      "sha1": "fe385b222411c97bb4cf0c0cea48d38c9fd3d825"
-    },
-    {
-      "path": "scripts/Close-ChromeExtensionsTab.ps1",
-      "sha1": "c5059ab5572947c6855c3262fc6a9276bdb4dec6"
+      "sha1": "9fce67015b88a1fe3f8ef4a1579e0176943d04f7"
     }
   ]
 }
