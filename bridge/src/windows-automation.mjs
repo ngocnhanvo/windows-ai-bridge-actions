@@ -5,6 +5,11 @@ import { sanitizeUiLabel } from './ui-snapshot.mjs';
 import { parseExcelRange, validateExcelReadTarget } from './protocol.mjs';
 
 const scripts={
+  'agent.relay.cleanup': {
+    process:'node',
+    file:fileURLToPath(new URL('../scripts/Cleanup-LegacyBrowserHost.ps1',import.meta.url)),
+    args:[],timeout:12000
+  },
   'browser.chrome.open-extensions': {
     process:'chrome',
     file:fileURLToPath(new URL('../scripts/Open-ChromeExtensionsTab.ps1',import.meta.url)),
