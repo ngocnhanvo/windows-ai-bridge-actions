@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "9d72cd6d32d498460be1ba0bdbdc07f785d56775",
-  "note": "Reviewed AncoTrading export toolbar exposure plus safe relay recovery; UI export remains limited to allowlisted jqGrid print toolbar/dialog controls.",
+  "originCommit": "6562ba1cabf90bf293664cfdae76b8b6f67b2c0b",
+  "note": "Reviewed AncoTrading export toolbar fix for nested jqGrid pager wrappers; safe allowlisted print toolbar/dialog controls only.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,7 +10,7 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "f79a55a4ab56811cd603c8a04bf80d9a0df76fdd"
+      "sha1": "ce70965d41a540f8dd972b8ad0237daa2863e3a2"
     },
     {
       "path": "extension/manifest.json",
@@ -246,7 +246,7 @@
     },
     {
       "path": "tests/extension-controls-dom.test.mjs",
-      "sha1": "cf932662e2064446a354bfbd563a67930c6cbec0"
+      "sha1": "96019bc9c5c3d6125928055c97243472d355c30b"
     },
     {
       "path": "tests/menu-open.test.mjs",
