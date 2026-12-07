@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "79b2fe3780428e506c5f0268691fe5a5ae76d647",
-  "note": "Exact-comment Issue mailbox: Agent replaces the command comment with WAB_RESULT_V1 so callers can poll one known comment ID; separate result comment remains fallback.",
+  "originCommit": "a668cb414dcf3f025d512863de172d020c8a1dc8",
+  "note": "Fixed-purpose AncoTrading export adapter selects the existing exact 'An Co Emanagement 3.0' Chrome tab before UIA lookup; no tab creation/navigation.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -70,7 +70,7 @@
     },
     {
       "path": "scripts/Open-AncoTradingExport.ps1",
-      "sha1": "cbdc36287e0cbe0a5ef8936706b38a9a09b3000e"
+      "sha1": "3676e8cebb5ed0728ec63b4f40d1eb5609d78142"
     },
     {
       "path": "scripts/Open-ChromeExtensionsTab.ps1",
@@ -274,7 +274,7 @@
     },
     {
       "path": "tests/windows-automation.test.mjs",
-      "sha1": "470e60150cb9b1dff800243f2f1e16185e515014"
+      "sha1": "2731bc74f19d4dd8cd32918052d9b3f8addd6485"
     }
   ]
 }
