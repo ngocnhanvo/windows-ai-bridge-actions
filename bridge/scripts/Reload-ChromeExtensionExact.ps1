@@ -125,7 +125,11 @@ public static class WabExactReloadFg {
            if($name -ceq 'namkommocdlkehnjnmfdncklmnojeokd'){$idMatches++}
            if($aid -ceq 'dev-reload-button' -and
               $n.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-              $name -match '(?i)^(Tải lại|Reload|Reload extension)   $invoke=$null
+              $name -match '(?i)^(Tải lại|Reload|Reload extension)
+   if($nameMatches -ne 1 -or $idMatches -ne 1 -or $reload.Count -ne 1){
+     Result 'unavailable' 'EXTENSION_RELOAD_CONTROL_NOT_FOUND';exit 0
+   }
+   $invoke=$null
    if(-not $reload[0].TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)){
      Result 'unavailable' 'EXTENSION_RELOAD_CONTROL_NOT_FOUND';exit 0
    }
@@ -154,7 +158,6 @@ public static class WabExactReloadFg {
      if($nameMatches -eq 1 -and $idMatches -eq 1 -and $reload.Count -eq 1){break}
      Start-Sleep -Milliseconds 400
    }while([DateTime]::UtcNow -lt $deadline)
-
    if($nameMatches -ne 1 -or $idMatches -ne 1 -or $reload.Count -ne 1){
      Result 'unavailable' 'EXTENSION_RELOAD_CONTROL_NOT_FOUND';exit 0
    }
