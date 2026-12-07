@@ -68,7 +68,7 @@ export function sanitizeBrowserControlResult(raw, config, command) {
         (url.origin==='http://localhost' && url.pathname.toLowerCase().startsWith('/ancotrading/') &&
          site.pathname.toLowerCase()==='/ancotrading/' &&
          (item.kind==='printmenu'
-           ? /^Trích Xuất Dữ Liệu(?: \([^\r\n]{1,80}\))?$/.test(item.label)
+           ? /^Trích Xuất Dữ Liệu(?: \((?:grid_ds_ctxkNV|grid_ds_po|grid_ds_hoadon)\))?$/.test(item.label)
            : new Set([
              'In Sale Contract','In Packing List','In Invoice','In Tờ Khai Hải Quan',
              'In Danh Mục Khai Hải Quan (Mẫu 1)','In mẫu payment request',
