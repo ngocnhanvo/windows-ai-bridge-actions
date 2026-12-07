@@ -4,6 +4,7 @@ import { acquireLock, dataDir, isStopped } from './state.mjs';
 import { processOnce } from './engine.mjs';
 import { reportUpdateStatus } from './update-status.mjs';
 import { startActiveTabRelay } from './active-tab-relay.mjs';
+import { runWindowsAction } from './windows-automation.mjs';
 
 const config = await loadConfig();
 const token = process.env.WAB_GITHUB_TOKEN;
@@ -19,16 +20,31 @@ const restartRelay = async () => {
     try { await previous.close(); } catch {}
     if (activeTabRelay === previous) activeTabRelay = null;
   }
-  const next = await startActiveTabRelay(config);
+
+  let next = await startActiveTabRelay(config);
+  let legacyCleanup = false;
   if (!next) {
-    console.warn('[bridge] Browser relay restart failed: address or port already in use');
-    return { status: 'unavailable', result: { code: 'BROWSER_RELAY_RESTART_FAILED' } };
+    const cleanup = await runWindowsAction('agent.relay.cleanup', config);
+    legacyCleanup = cleanup.status === 'ok';
+    if (legacyCleanup) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      next = await startActiveTabRelay(config);
+    }
+  }
+
+  if (!next) {
+    console.warn('[bridge] Browser relay restart failed: address or port still in use');
+    return { status: 'unavailable', result: {
+      code: 'BROWSER_RELAY_RESTART_FAILED',
+      legacyCleanup
+    } };
   }
   activeTabRelay = next;
   return { status: 'ok', result: {
     code: 'BROWSER_RELAY_RESTARTED',
     port: next.port,
-    host: '127.0.0.1'
+    host: '127.0.0.1',
+    legacyCleanup
   } };
 };
 const once = process.argv.includes('--once');
