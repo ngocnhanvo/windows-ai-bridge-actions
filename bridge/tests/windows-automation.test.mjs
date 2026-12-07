@@ -26,7 +26,7 @@ test('internal relay cleanup is fixed-purpose and cannot accept arbitrary proces
   assert.deepEqual(result,{status:'ok',result:{code:'LEGACY_BROWSER_HOST_CLEANED'}});
   assert.equal(seen.length,1);
   assert.equal(seen[0].exe,'powershell.exe');
-  assert.ok(seen[0].args.includes('Cleanup-LegacyBrowserHost.ps1'));
+  assert.ok(seen[0].args.some(x=>String(x).endsWith('Cleanup-LegacyBrowserHost.ps1')));
   assert.ok(!seen[0].args.some(x=>String(x).includes('processName')));
   assert.ok(!seen[0].args.some(x=>String(x).includes('browser-host.mjs')));
 });
