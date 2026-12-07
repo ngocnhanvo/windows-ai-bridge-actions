@@ -31,6 +31,26 @@ test('internal relay cleanup is fixed-purpose and cannot accept arbitrary proces
   assert.ok(!seen[0].args.some(x=>String(x).includes('browser-host.mjs')));
 });
 
+test('AncoTrading export desktop helpers are fixed-purpose and sanitized',async()=>{
+  const seen=[];
+  const run=(exe,args,options,cb)=>{
+    seen.push({exe,args,options});
+    const file=String(args.find(x=>String(x).endsWith('.ps1'))||'');
+    if(file.endsWith('Open-AncoTradingExport.ps1'))
+      cb(null,JSON.stringify({status:'ok',code:'ANCOTRADING_EXPORT_DIALOG_OPENED',data:{matches:1,invoked:true,foregroundChrome:true}}));
+    else
+      cb(null,JSON.stringify({status:'ok',code:'ANCOTRADING_EXPORT_OPENED',data:{workbookName:'DanhMucKhaiHaiQuan-test.xls'}}));
+  };
+  const opened=await runWindowsAction('browser.ancotrading.export.open',config,run,'win32');
+  assert.deepEqual(opened,{status:'ok',result:{code:'ANCOTRADING_EXPORT_DIALOG_OPENED',matches:1,invoked:true,foregroundChrome:true}});
+  const excel=await runWindowsAction('desktop.excel.open.latest-ancotrading-export',config,run,'win32');
+  assert.deepEqual(excel,{status:'ok',result:{code:'ANCOTRADING_EXPORT_OPENED',workbookName:'DanhMucKhaiHaiQuan-test.xls'}});
+  assert.equal(seen.length,2);
+  assert.ok(seen[0].args.some(x=>String(x).endsWith('Open-AncoTradingExport.ps1')));
+  assert.ok(seen[1].args.some(x=>String(x).endsWith('Open-Latest-AncoTradingExport.ps1')));
+  assert.ok(seen.every(x=>!x.args.some(a=>String(a).includes('selector')||String(a).includes('Downloads'))));
+});
+
 test('Chrome reload and Excel commands are fixed-purpose, no arbitrary script, path, workbook or selector',()=>{
   for(const action of ['browser.extension.reload','browser.chrome.open-extensions','desktop.excel.open','desktop.excel.inspect']){
     const item=command(action);
