@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
   "originCommit": "ff115d6bc1778c814ed5d7879ea965472505a889",
-  "note": "Exact-ID extension reload: fixed chrome://extensions details URL, exact Bridge name+ID, unique dev-reload-button; no arbitrary URL/profile.",
+  "note": "Pinned-tab invariant: normal browser controls and AncoTrading export selection must stay on the user-pinned tab without foreground Chrome/UI Automation takeover; foreground export helper removed.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -67,10 +67,6 @@
     {
       "path": "scripts/Manage-BlockedApp.ps1",
       "sha1": "2cd224601b65495ee03e48143584ea1a2724fc48"
-    },
-    {
-      "path": "scripts/Open-AncoTradingExport.ps1",
-      "sha1": "3676e8cebb5ed0728ec63b4f40d1eb5609d78142"
     },
     {
       "path": "scripts/Open-ChromeExtensionsTab.ps1",
@@ -170,7 +166,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "f7f42180c61aa445cb144910830733a45f30b0c0"
+      "sha1": "e59a98d29980aed689b8abf0f235ac32cbbec302"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -186,7 +182,7 @@
     },
     {
       "path": "src/protocol.mjs",
-      "sha1": "016e651e82b607189f8678aef72aaf313a7aa176"
+      "sha1": "c54048c957d74d772ce441bfcef340d4e0ad0c16"
     },
     {
       "path": "src/public-tools.mjs",
