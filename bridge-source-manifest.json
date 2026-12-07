@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "a668cb414dcf3f025d512863de172d020c8a1dc8",
-  "note": "Fixed-purpose AncoTrading export adapter selects the existing exact 'An Co Emanagement 3.0' Chrome tab before UIA lookup; no tab creation/navigation.",
+  "originCommit": "8bda962bc2cef0129c66e1f3ea4a96aca45a7ff4",
+  "note": "Exact-comment mailbox plus scoped AncoTrading jqGrid print controls preserved through sanitizer for real UI export acceptance.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -138,7 +138,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "5376f72b21917942634f16926e26b3e46ccea4d4"
+      "sha1": "dbfbd809f73e969f60ab26b4833c4b8be058bc79"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -230,7 +230,7 @@
     },
     {
       "path": "tests/browser-controls.test.mjs",
-      "sha1": "fc1bfa24956dee9f4a88d8c628adf0122a611339"
+      "sha1": "7cf4c02b2d24a2a2e3295df1f10b475fa0bdbadb"
     },
     {
       "path": "tests/browser-inspect.test.mjs",
