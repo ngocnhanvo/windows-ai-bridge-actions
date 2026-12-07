@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "f64a83caad59bf1f22d6fe86552a2f791e6648c7",
-  "note": "Safe browser relay restart with fixed-purpose cleanup of the retired standalone Browser Host only; no arbitrary shell, path, process or Scheduled Task input.",
+  "originCommit": "a5d2cb64faa90cd6e5a2681676554a82f32321c6",
+  "note": "Reviewed AncoTrading export toolbar exposure plus safe relay recovery; UI export remains limited to allowlisted jqGrid print toolbar/dialog controls.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -10,7 +10,7 @@
     },
     {
       "path": "extension/background.js",
-      "sha1": "637eb3920116d5f93ce28e4b97479e65d8dd2fde"
+      "sha1": "fc1d4f078f7943cd7cb50af288e3af52735e5716"
     },
     {
       "path": "extension/manifest.json",
