@@ -27,6 +27,29 @@ test('strict protocol accepts only known actions and whitelisted fields', () => 
   assert.equal(parseCommand('Free text is not a command'), null);
 });
 
+test('agent relay restart is fixed-purpose and uses only the injected relay callback', async () => {
+  const command = cmd('relay-restart1', 'agent.relay.restart');
+  assert.deepEqual(parseCommand(formatCommand(command)), command);
+  assert.throws(() => parseCommand(formatCommand({ ...command, processName: 'node' })), /PROCESS_NOT_APPLICABLE/);
+  assert.throws(() => parseCommand(formatCommand({ ...command, value: 'schtasks' })), /VALUE_NOT_APPLICABLE/);
+
+  const disabled = validateConfig({ ...config, browserBridge: { enabled: false } });
+  assert.deepEqual(await execute(command, disabled, { restartRelay: async () => { throw Error('must not run'); } }),
+    { status: 'denied', result: { code: 'BROWSER_BRIDGE_DISABLED' } });
+
+  assert.deepEqual(await execute(command, config),
+    { status: 'unavailable', result: { code: 'BROWSER_RELAY_RESTART_UNAVAILABLE' } });
+
+  let calls = 0;
+  const restarted = await execute(command, config, { restartRelay: async () => {
+    calls++;
+    return { status: 'ok', result: { code: 'BROWSER_RELAY_RESTARTED', host: '127.0.0.1', port: 17761 } };
+  } });
+  assert.equal(calls, 1);
+  assert.deepEqual(restarted,
+    { status: 'ok', result: { code: 'BROWSER_RELAY_RESTARTED', host: '127.0.0.1', port: 17761 } });
+});
+
 test('expiry and 15 minute maximum lifespan are enforced', () => {
   assert.equal(checkFresh({ expiresAt: new Date(Date.now()-1000).toISOString() }), 'EXPIRED');
   assert.equal(checkFresh({ expiresAt: new Date(Date.now()+3600000).toISOString() }), 'TTL_TOO_LONG');
@@ -159,6 +182,7 @@ test('runtime issue command polling is capped at two seconds in agent',async()=>
   const source=await readFile(new URL('../src/agent.mjs',import.meta.url),'utf8');
   assert.ok(source.includes('Math.min(config.pollIntervalMs, 2000)'));
   assert.ok(source.includes("new GitHubChannel({repo:config.repo,issueNumber:config.issueNumber,token})"));
-  assert.ok(source.includes('processOnce({ channel, config, directory, activeTabRelay'));
+  assert.ok(source.includes('processOnce({ channel, config, directory, activeTabRelay, restartRelay'));
+  assert.ok(source.includes("code: 'BROWSER_RELAY_RESTARTED'"));
   assert.ok(!source.includes('new GitHubActionsChannel'));
 });
