@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "ba7679a6e3996d53623856718041df873a1f651b",
-  "note": "Pinned-tab invariant + exact-ID extension reload with bounded UIA wait; foreground AncoTrading export action remains disabled.",
+  "originCommit": "7edda49a9651c5c9cdae7c73947cd0a8ba110e28",
+  "note": "Exact-comment mailbox; strict scoped AncoTrading print toolbar normalization for bare legacy label or three reviewed grids.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -138,7 +138,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "a8d1e02402b115aca270325a58d08f6ed5e97a62"
+      "sha1": "70f1dc898a5079029185b0093e841c2066fc9c92"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -230,7 +230,7 @@
     },
     {
       "path": "tests/browser-controls.test.mjs",
-      "sha1": "81d8240a88d98c0f2615b7d5ed305c9c4003aeda"
+      "sha1": "97f4b0820eaf222796b79dab22df5f865157fc64"
     },
     {
       "path": "tests/browser-inspect.test.mjs",
