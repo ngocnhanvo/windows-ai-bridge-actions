@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "ea916b628513bfe90bdcf5af55efd4e0b15b5c8c",
-  "note": "Pinned-tab invariant + exact-ID extension reload; foreground AncoTrading export action stays disabled, normal controls operate the user-pinned tab without focus takeover.",
+  "originCommit": "ba7679a6e3996d53623856718041df873a1f651b",
+  "note": "Exact-comment mailbox; AncoTrading print toolbar normalized at Agent sanitizer while extension keeps strict DOM guard.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -138,7 +138,7 @@
     },
     {
       "path": "src/browser-control-policy.mjs",
-      "sha1": "dbfbd809f73e969f60ab26b4833c4b8be058bc79"
+      "sha1": "a8d1e02402b115aca270325a58d08f6ed5e97a62"
     },
     {
       "path": "src/browser-site-policy.mjs",
@@ -230,7 +230,7 @@
     },
     {
       "path": "tests/browser-controls.test.mjs",
-      "sha1": "7cf4c02b2d24a2a2e3295df1f10b475fa0bdbadb"
+      "sha1": "81d8240a88d98c0f2615b7d5ed305c9c4003aeda"
     },
     {
       "path": "tests/browser-inspect.test.mjs",
