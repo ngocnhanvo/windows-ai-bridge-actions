@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "f2c7f281edf01584b938792a0ee040263c696f91",
-  "note": "Exact-comment mailbox; atomic Bridge rollout; exact extension reload helper restored and syntax-gated.",
+  "originCommit": "5fbca79f43d5748a25e2b847c690ceba6813864c",
+  "note": "Exact-comment mailbox; atomic Bridge changes; test-only commits no longer consume self-host deploy; exact reload helper syntax-gated.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -82,7 +82,7 @@
     },
     {
       "path": "scripts/Reload-ChromeExtensionExact.ps1",
-      "sha1": "67d3f3ebe15cea6685eac22730f3da3b81a6df92"
+      "sha1": "ee2997c282d22493961df816d2b54a3c13afbbd8"
     },
     {
       "path": "scripts/Resume-Agent.ps1",
