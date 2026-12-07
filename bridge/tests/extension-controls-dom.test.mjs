@@ -82,8 +82,12 @@ async function fixture({ribbon=false,printControls=false,anco1=false}={}){
   if(printControls){
     printToolbar=new FakeElement('td',{title:'Trích Xuất Dữ Liệu'});
     printToolbar.matches=selector=>selector==='td.ui-pg-button[title="Trích Xuất Dữ Liệu"]';
-    printToolbar.closest=selector=>selector==='[id$="-pager"]'
-      ?{id:'grid_ds_ctxkNV-pager'}:null;
+    printToolbar.closest=selector=>{
+      if(selector==='[id$="-pager"]')return {id:'pg_grid_ds_ctxkNV-pager'};
+      if(selector==='#grid_ds_ctxkNV-pager, #grid_ds_po-pager, #grid_ds_hoadon-pager')
+        return {id:'grid_ds_ctxkNV-pager'};
+      return null;
+    };
     printChoice=new HTMLInputElement('rdoPrintType','radio');
     printChoice.id='printHQ';
     printChoice.attributes['aria-label']='In Tờ Khai Hải Quan';
