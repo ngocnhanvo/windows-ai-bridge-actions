@@ -78,7 +78,7 @@ async function fixture({ribbon=false,printControls=false,anco1=false}={}){
     leaf.getBoundingClientRect=()=>({width:expanded?120:0,height:expanded?25:0});
     nodes.push(group,leaf);
   }
-  let printToolbar=null, printChoice=null;
+  let printToolbar=null, printChoice=null, printClose=null;
   if(printControls){
     printToolbar=new FakeElement('td',{title:'Trích Xuất Dữ Liệu'});
     printToolbar.matches=selector=>selector==='td.ui-pg-button[title="Trích Xuất Dữ Liệu"]';
@@ -90,7 +90,12 @@ async function fixture({ribbon=false,printControls=false,anco1=false}={}){
     printChoice.closest=selector=>selector===
       '#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon'
       ?{id:'dialog-print-pkli-ctxk'}:null;
-    nodes.push(printToolbar,printChoice);
+    const dialogShell={querySelector:selector=>
+      selector==='#dialog-print-pkli-ctxk, #dialog-print-po, #dialog-print-hoadon'
+        ?{id:'dialog-print-pkli-ctxk'}:null};
+    printClose=new HTMLButtonElement('Thoát');
+    printClose.closest=selector=>selector==='.ui-dialog'?dialogShell:null;
+    nodes.push(printToolbar,printChoice,printClose);
   }
   const document={
     baseURI:'http://localhost'+path,
@@ -103,7 +108,7 @@ async function fixture({ribbon=false,printControls=false,anco1=false}={}){
     getComputedStyle:el=>({display:'block',visibility:'visible',opacity:el.opacity||'1'}),
     CSS:{escape:x=>x},URL,crypto:webcrypto,TextEncoder};
   const operate=runInNewContext(source.slice(start,end)+'\noperateControls',scope);
-  return {operate,link,field,save,nodes,module,printToolbar,printChoice,group,leaf,FakeElement,HTMLInputElement,HTMLButtonElement,document};
+  return {operate,link,field,save,nodes,module,printToolbar,printChoice,printClose,group,leaf,FakeElement,HTMLInputElement,HTMLButtonElement,document};
 }
 
 test('extension enumerates controls, then clicks exact matching safe link',async()=>{
@@ -196,6 +201,8 @@ test('AncoTrading scoped jqGrid print toolbar and print choice are click-safe',a
   const choice=listed.controls.find(x=>x.kind==='printchoice');
   assert.ok(toolbar,'must expose explicitly allowlisted jqGrid print toolbar');
   assert.ok(choice,'must expose print dialog radio but no other radio');
+  const close=listed.controls.find(x=>x.kind==='button'&&x.label==='Thoát');
+  assert.ok(close,'must prioritize reviewed print dialog close button');
   assert.match(toolbar.label,/Trích Xuất Dữ Liệu/);
   const opened=await f.operate({kind:'click',targetSite:site,
     controlId:toolbar.id,pageToken:listed.pageToken});
@@ -206,6 +213,9 @@ test('AncoTrading scoped jqGrid print toolbar and print choice are click-safe',a
   assert.equal(picked.code,'CONTROL_CLICKED');
   assert.equal(f.printChoice.clicked,1);
   assert.equal(f.save.clicked,0,'not a general submit mechanism');
+  const closed=await f.operate({kind:'click',targetSite:site,controlId:close.id,pageToken:listed.pageToken});
+  assert.equal(closed.code,'CONTROL_CLICKED');
+  assert.equal(f.printClose.clicked,1);
   f.printToolbar.closest=()=>({id:'grid_ds_other-pager'});
   const changed=await f.operate({kind:'controls',targetSite:site});
   assert.equal(changed.controls.some(x=>x.kind==='printmenu'),false,
