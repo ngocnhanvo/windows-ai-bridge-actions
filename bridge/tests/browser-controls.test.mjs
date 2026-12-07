@@ -85,6 +85,27 @@ test('browser control sanitization returns only brief labels and no form values'
   assert.ok(!JSON.stringify(filled).includes('private string'));
 });
 
+test('AncoTrading print menu and print choices survive sanitizer only in the scoped local site',()=>{
+  const raw={
+    browser:'chrome',status:'ok',url:site+'Default-Security.aspx',
+    pageToken:token,controls:[
+      {id:'c0',kind:'printmenu',label:'Trích Xuất Dữ Liệu (grid_ds_ctxkNV)'},
+      {id:'c1',kind:'printchoice',label:'In Danh Mục Khai Hải Quan (Mẫu 2)'},
+      {id:'c2',kind:'printmenu',label:'Trích Xuất Dữ Liệu (grid_private)'},
+      {id:'c3',kind:'printchoice',label:'Private'}
+    ]
+  };
+  const result=sanitizeBrowserControlResult(raw,config,command('browser.controls'));
+  assert.equal(result.status,'ok');
+  assert.deepEqual(result.result.controls.map(x=>[x.id,x.kind,x.label]),[
+    ['c0','printmenu','Trích Xuất Dữ Liệu (grid_ds_ctxkNV)'],
+    ['c1','printchoice','In Danh Mục Khai Hải Quan (Mẫu 2)']
+  ]);
+  const cfg={...config,browserBridge:{...config.browserBridge,deniedSites:[]}};
+  const other=sanitizeBrowserControlResult({...raw,url:'http://localhost/other/'},cfg,{...command('browser.controls'),site:'http://localhost/other/'});
+  assert.equal(other.result.controls.length,0);
+});
+
 test('relay rejects older extensions and runs one verified control job without arbitrary scripts',async t=>{
   const relay=new ActiveTabRelay(config,{port:0});
   await relay.start();
