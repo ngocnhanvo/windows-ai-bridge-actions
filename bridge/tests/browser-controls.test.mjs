@@ -89,7 +89,7 @@ test('AncoTrading print menu and print choices survive sanitizer only in the sco
   const raw={
     browser:'chrome',status:'ok',url:site+'Default-Security.aspx',
     pageToken:token,controls:[
-      {id:'c0',kind:'printmenu',label:'Trích Xuất Dữ Liệu (grid_ds_ctxkNV)'},
+      {id:'c0',kind:'printmenu',label:'Trích Xuất Dữ Liệu (legacy-pager)'},
       {id:'c1',kind:'printchoice',label:'In Danh Mục Khai Hải Quan (Mẫu 2)'},
       {id:'c2',kind:'printmenu',label:'Trích Xuất Dữ Liệu (grid_private)'},
       {id:'c3',kind:'printchoice',label:'Private'}
@@ -98,7 +98,7 @@ test('AncoTrading print menu and print choices survive sanitizer only in the sco
   const result=sanitizeBrowserControlResult(raw,config,command('browser.controls'));
   assert.equal(result.status,'ok');
   assert.deepEqual(result.result.controls.map(x=>[x.id,x.kind,x.label]),[
-    ['c0','printmenu','Trích Xuất Dữ Liệu (grid_ds_ctxkNV)'],
+    ['c0','printmenu','Trích Xuất Dữ Liệu'],
     ['c1','printchoice','In Danh Mục Khai Hải Quan (Mẫu 2)']
   ]);
   const cfg={...config,browserBridge:{...config.browserBridge,deniedSites:[]}};
