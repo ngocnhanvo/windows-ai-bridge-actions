@@ -717,8 +717,13 @@ async function operateControls(task) {
     return null;
   }
   function collect() {
-    const ordinary=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],[role="menuitem"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],td.ui-pg-button[title="Trích Xuất Dữ Liệu"],.div-left-mouse span.img_btnmacdinh[onclick][title],.div-left-mouse img.img_btnmacdinh[onclick][title]'))
+    const printMenus=Array.from(document.querySelectorAll('td.ui-pg-button[title="Trích Xuất Dữ Liệu"]'))
+      .filter(el=>isPrintToolbar(el) && !el.classList.contains('ui-state-disabled') &&
+        visible(el.closest?.('[id$="-pager"]')))
+      .map(el=>({el,kind:'printmenu'}));
+    const ordinaryBase=Array.from(document.querySelectorAll('a[href],button,input,textarea,select,[role="button"],[role="menuitem"],#ribbon .tab-content .items[onclick],.menu_td_menuchinh div[id^="div_"][onclick],.menu_td_menuchinh td[id^="td_"][onclick],.cl_td_module span[id^="span_"][onclick],.div-left-mouse span.img_btnmacdinh[onclick][title],.div-left-mouse img.img_btnmacdinh[onclick][title]'))
       .filter(visible).map(el=>({el,kind:kind(el)})).filter(x=>x.kind);
+    const ordinary=[...printMenus,...ordinaryBase.filter(x=>!printMenus.some(p=>p.el===x.el))];
     // Reserve a few controls for live jqGrid structure and safe row selection,
     // while keeping the existing 2-stage ribbon and detail tabs accessible.
     const tables=Array.from(document.querySelectorAll('table.ui-jqgrid-btable'))
