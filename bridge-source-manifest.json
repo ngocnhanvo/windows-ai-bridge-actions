@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "11c48bef20c5090408b233a04ce6b43529f918ea",
-  "note": "Fixed-purpose AncoTrading UI export opener and latest export Excel opener; exact site/action scope only, no arbitrary selector or path.",
+  "originCommit": "11fa43eaf6e4a81761208385b2bae6bb258c0e38",
+  "note": "Exact-comment Issue mailbox: Agent replaces the command comment with WAB_RESULT_V1 so callers can poll one known comment ID; separate result comment remains fallback.",
   "files": [
     {
       "path": "config/agent.example.json",
@@ -166,7 +166,7 @@
     },
     {
       "path": "src/engine.mjs",
-      "sha1": "86e1d9b7a30975e1ce9f150b78d6eeb9bb59a167"
+      "sha1": "f7f42180c61aa445cb144910830733a45f30b0c0"
     },
     {
       "path": "src/extension-setup.mjs",
@@ -178,7 +178,7 @@
     },
     {
       "path": "src/github.mjs",
-      "sha1": "7646ecc7617f73ac13eba1f7795827bcc47a69ed"
+      "sha1": "c27a58ce9247ff286669343df91d7f59eabef780"
     },
     {
       "path": "src/protocol.mjs",
@@ -226,7 +226,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "560847c6a8a558f424dea6bf0db54b7eeae51735"
+      "sha1": "b7df0984d8eb80a78e21e3028cbb0342f269c5ad"
     },
     {
       "path": "tests/browser-controls.test.mjs",
