@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "originRepo": "ngocnhanvo/windows-ai-bridge",
-  "originCommit": "ff115d6bc1778c814ed5d7879ea965472505a889",
+  "originCommit": "ea916b628513bfe90bdcf5af55efd4e0b15b5c8c",
   "note": "Pinned-tab invariant: normal browser controls and AncoTrading export selection must stay on the user-pinned tab without foreground Chrome/UI Automation takeover; foreground export helper removed.",
   "files": [
     {
@@ -226,7 +226,7 @@
     },
     {
       "path": "tests/bridge.test.mjs",
-      "sha1": "273b6be2bc7e7600a815c8794894f22631ad5954"
+      "sha1": "b704386a09e080991e8c9abdbb8fdae697402836"
     },
     {
       "path": "tests/browser-controls.test.mjs",
