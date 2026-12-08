@@ -1,4 +1,0 @@
-WAB_CMD_V1
-```json
-{"id":"esc-gh-cleanup-ping-20261208-0833","action":"ping","sessionId":"esc-gh-cleanup","expiresAt":"2026-12-08T01:45:00.000Z"}
-```
